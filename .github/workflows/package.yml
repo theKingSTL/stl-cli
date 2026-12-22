@@ -1,0 +1,90 @@
+# Builds the installable package for every system and tries it on each one.
+# Pushing a tag like v0.1.0 also publishes it to PyPI.
+name: package
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, linux: "2014" }
+          - { name: linux-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-gnu, linux: "2014" }
+          - { name: alpine-x64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, linux: musllinux_1_2 }
+          - { name: alpine-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, linux: musllinux_1_2 }
+          - { name: mac-x64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: mac-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: windows-arm64, os: windows-latest, target: aarch64-pc-windows-msvc }
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: PyO3/maturin-action@v1.51.0
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.linux }}
+          rust-toolchain: stable
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    name: install on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uv tool install --no-index --find-links dist stl-cli
+      - run: |
+          export PATH="$(uv tool dir --bin):$PATH"
+          mkdir try && cd try
+          stl start
+          stl add steve="runs the data team" steve+charts="owns the chart service"
+          stl modify steve="on leave"
+          test "$(stl search steve)" = "steve=on leave"
+          test "$(stl search charts+steve)" = "steve+charts=owns the chart service"
+          stl delete steve+charts
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: try
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write # lets PyPI check this really is our workflow, so no password is stored
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: The tag must match the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uv publish --trusted-publishing always dist/*

@@ -1,0 +1,15 @@
+# Packages the Rust program for PyPI, so `uv tool install stl-cli` works
+# without Rust. The version comes from Cargo.toml.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "stl-cli"
+description = "A tiny keyword store for people and agents: words, word+word connections, BM25 search"
+readme = "README.md"
+requires-python = ">=3.8"
+dynamic = ["version"]
+
+[tool.maturin]
+bindings = "bin"

@@ -61,23 +61,31 @@ impl Store {
     pub fn read(&self) -> Result<Entries, String> {
         let path = self.path();
         let text = fs::read_to_string(&path).map_err(|e| describe(&path, e))?;
-        let mut entries = Entries::new();
+        // Notepad and other Windows editors may put an invisible mark at the start.
+        let text = text.trim_start_matches('\u{feff}');
+        let at =
+            |index: usize, problem: String| format!("{}:{}: {problem}", path.display(), index + 1);
+        let mut lines = Vec::new();
         for (index, line) in text.lines().enumerate() {
             if line.trim().is_empty() {
                 continue;
             }
-            let at = |problem: String| format!("{}:{}: {problem}", path.display(), index + 1);
             let (raw, description) = line.split_once('=').unwrap_or((line, ""));
-            let key = key::parse(raw).map_err(at)?;
-            let entry = Entry {
-                description: clean(description),
-                key,
-            };
-            if let Some(old) = entries.insert(key::identity(&entry.key), entry) {
-                return Err(at(format!("'{}' is already on an earlier line", old.key)));
-            }
+            let key = key::parse(raw).map_err(|e| at(index, e))?;
+            let description = clean(description);
+            lines.push((index, key::identity(&key), Entry { key, description }));
         }
-        Ok(entries)
+        // The file is nearly always sorted already, which makes this one quick pass.
+        lines.sort_by(|a, b| a.1.cmp(&b.1));
+        if let Some(pair) = lines.windows(2).find(|pair| pair[0].1 == pair[1].1) {
+            let key = &pair[0].2.key;
+            let problem = format!("'{key}' is already on an earlier line");
+            return Err(at(pair[1].0, problem));
+        }
+        Ok(lines
+            .into_iter()
+            .map(|(_, id, entry)| (id, entry))
+            .collect())
     }
 
     /// Runs `change` on the entries and saves them. If it fails, nothing is saved.
@@ -86,12 +94,21 @@ impl Store {
         &self,
         change: impl FnOnce(&mut Entries) -> Result<T, E>,
     ) -> Result<T, E> {
-        let lock = File::open(&self.dir).map_err(|e| describe(&self.dir, e))?;
+        let lock = self.lock_file().map_err(|e| describe(&self.dir, e))?;
         lock.lock().map_err(|e| describe(&self.dir, e))?;
         let mut entries = self.read()?;
         let result = change(&mut entries)?;
         self.save(&entries).map_err(|e| describe(&self.path(), e))?;
         Ok(result)
+    }
+
+    /// Unix can lock the folder itself. Windows needs a real file to lock.
+    fn lock_file(&self) -> std::io::Result<File> {
+        if cfg!(windows) {
+            File::create(self.dir.join("lock"))
+        } else {
+            File::open(&self.dir)
+        }
     }
 
     fn save(&self, entries: &Entries) -> std::io::Result<()> {
@@ -107,10 +124,17 @@ impl Store {
 
 /// Descriptions are one line: line breaks, tabs and control characters become spaces.
 pub fn clean(description: &str) -> String {
-    description
-        .replace(char::is_control, " ")
-        .trim()
-        .to_string()
+    let description = description.trim();
+    // Checking bytes first is quicker, and settles it for plain English text.
+    let plain = description.bytes().all(|b| (b' '..=b'~').contains(&b));
+    if !plain && description.contains(char::is_control) {
+        description
+            .replace(char::is_control, " ")
+            .trim()
+            .to_string()
+    } else {
+        description.to_string()
+    }
 }
 
 fn describe(path: &Path, error: std::io::Error) -> String {

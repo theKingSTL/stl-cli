@@ -51,10 +51,10 @@ Median time per command, including starting the program (made-up entries of
 
 | Entries | File | Search | Add |
 |---:|---:|---:|---:|
-| 100 | 6 KB | 2 ms | 2 ms |
-| 1,000 | 57 KB | 3 ms | 2 ms |
-| 10,000 | 567 KB | 25 ms | 21 ms |
-| 100,000 | 5.7 MB | 229 ms | 163 ms |
+| 100 | 5 KB | 1 ms | 1 ms |
+| 1,000 | 56 KB | 4 ms | 4 ms |
+| 10,000 | 566 KB | 20 ms | 15 ms |
+| 100,000 | 5.7 MB | 148 ms | 116 ms |
 
 If a store ever grows well past 100,000 entries, that is the time to add a
 saved index. The commands would not need to change.

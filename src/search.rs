@@ -1,5 +1,6 @@
 //! BM25 over every entry, computed fresh for each search so it can never be stale.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use crate::key;
@@ -51,8 +52,9 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
 
     let mut hits = Vec::new();
     let mut total_length = 0.0;
+    let mut counts = vec![0.0; words.len()];
     for (identity, entry) in entries {
-        let mut counts = vec![0.0; words.len()];
+        counts.fill(0.0);
         let mut length = 0.0;
         for (text, weight) in [(&entry.key, NAME_WEIGHT), (&entry.description, 1.0)] {
             each_word(text, |word| {
@@ -67,7 +69,7 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
             hits.push(Hit {
                 entry,
                 exact: names.contains(identity),
-                counts,
+                counts: counts.clone(),
                 length,
             });
         }
@@ -145,18 +147,27 @@ pub fn similar_words(entries: &Entries, word: &str) -> Vec<String> {
 
 /// Splits text into lowercase words. `api-gateway` gives `api-gateway`, `api` and `gateway`.
 fn each_word(text: &str, mut found: impl FnMut(&str)) {
-    let text = text.to_lowercase();
-    let joiner = ['-', '_'];
-    for chunk in text.split(|c: char| !c.is_alphanumeric() && !joiner.contains(&c)) {
-        let word = chunk.trim_matches(joiner);
-        if word.is_empty() {
+    // Most text is already plain lowercase, so avoid copying it.
+    let lowercase = |b: u8| b.is_ascii() && !b.is_ascii_uppercase();
+    let text = if text.bytes().all(lowercase) {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(text.to_lowercase())
+    };
+    let is_joiner = |c: char| c == '-' || c == '_';
+    for chunk in text.split(|c: char| !c.is_alphanumeric() && !is_joiner(c)) {
+        if !chunk.bytes().any(|b| b == b'-' || b == b'_') {
+            if !chunk.is_empty() {
+                found(chunk);
+            }
             continue;
         }
-        found(word);
-        if word.contains(joiner) {
-            word.split(joiner)
-                .filter(|p| !p.is_empty())
-                .for_each(&mut found);
+        let word = chunk.trim_matches(is_joiner);
+        if word.contains(is_joiner) {
+            found(word);
         }
+        word.split(is_joiner)
+            .filter(|part| !part.is_empty())
+            .for_each(&mut found);
     }
 }

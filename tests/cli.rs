@@ -197,6 +197,19 @@ fn descriptions_stay_on_one_line_and_keep_everything_else() {
 }
 
 #[test]
+fn files_saved_by_windows_editors_are_read() {
+    let f = Folder::started();
+    fs::write(
+        f.0.join(".stl/words"),
+        "\u{feff}steve=one\r\ncharts=two\r\n",
+    )
+    .unwrap();
+    assert_eq!(f.ok(&["search", "steve"]), "steve=one\n");
+    f.ok(&["add", "dana"]);
+    assert_eq!(f.words(), "charts=two\ndana\nsteve=one\n");
+}
+
+#[test]
 fn bad_usage_exits_2() {
     let f = Folder::started();
     for args in [
@@ -247,13 +260,16 @@ fn no_store_or_a_damaged_store_exits_2() {
 }
 
 #[test]
-fn writers_at_the_same_time_lose_nothing() {
+fn many_at_the_same_time_lose_nothing() {
     let f = Folder::started();
+    f.ok(&["add", "first"]);
     std::thread::scope(|s| {
         for i in 0..40 {
             let f = &f;
             s.spawn(move || f.ok(&["add", &format!("w{i}=x")]));
+            // Reading in the middle of all that always sees a whole file.
+            s.spawn(move || f.ok(&["search", "first"]));
         }
     });
-    assert_eq!(f.words().lines().count(), 40);
+    assert_eq!(f.words().lines().count(), 41);
 }

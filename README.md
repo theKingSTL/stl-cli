@@ -22,11 +22,14 @@ steve+charts=steve owns the chart service
 
 ## Install
 
-Needs [Rust](https://rustup.rs) 1.89 or newer, on Linux or macOS.
+On Windows, macOS or Linux, with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-cargo install --git https://github.com/theKingSTL/stl-cli
+uv tool install stl-cli
 ```
+
+That gives you the `stl` command. To build it from source instead, with
+[Rust](https://rustup.rs) 1.89 or newer: `cargo install --path .`
 
 ## Commands
 

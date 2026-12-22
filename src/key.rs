@@ -3,26 +3,38 @@
 /// Checks a name and lowercases it. The order of a connection is kept as typed.
 pub fn parse(raw: &str) -> Result<String, String> {
     let key = raw.to_lowercase();
+    let mut words = key.split('+');
+    let valid = match (words.next(), words.next(), words.next()) {
+        (Some(word), None, _) => is_word(word),
+        (Some(a), Some(b), None) => is_word(a) && is_word(b) && a != b,
+        _ => false,
+    };
+    if valid {
+        Ok(key)
+    } else {
+        Err(problem(raw, &key))
+    }
+}
+
+/// Explains what is wrong with a name that did not pass.
+fn problem(raw: &str, key: &str) -> String {
     let words: Vec<&str> = key.split('+').collect();
     if let Some(bad) = words.iter().find(|w| !is_word(w)) {
-        return Err(if bad.is_empty() {
+        return if bad.is_empty() {
             format!("'{raw}' is missing a word; use name or name+name")
         } else {
             format!(
                 "'{bad}' is not a word; use letters and digits, with - or _ inside (for a description write name=\"description\")"
             )
-        });
+        };
     }
     if words.len() > 2 {
-        return Err(format!(
+        return format!(
             "'{raw}' connects more than two words; add each pair instead, like {}+{} {}+{}",
             words[0], words[1], words[1], words[2]
-        ));
+        );
     }
-    if words.len() == 2 && words[0] == words[1] {
-        return Err(format!("'{raw}' connects a word to itself"));
-    }
-    Ok(key)
+    format!("'{raw}' connects a word to itself")
 }
 
 /// One identity per connection: `steve+charts` and `charts+steve` are the same.
