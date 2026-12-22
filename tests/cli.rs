@@ -113,19 +113,39 @@ fn list_is_or_and_plus_is_and() {
 }
 
 #[test]
+fn connections_are_counted_until_you_type_the_plus() {
+    let f = Folder::started();
+    f.ok(&[
+        "add",
+        "steve=person",
+        "steve+charts=owner",
+        "dana+steve",
+        "note=ask steve",
+    ]);
+    let (code, out, err) = f.run(&["search", "steve"]);
+    assert_eq!((code, out.as_str()), (0, "steve=person\nnote=ask steve\n"));
+    assert!(err.contains("steve is in 2 connections"), "{err}");
+    assert_eq!(f.ok(&["search", "charts+steve"]), "steve+charts=owner\n");
+    // Only connections contain it: nothing to show, but the count says why.
+    let (code, out, err) = f.run(&["search", "charts"]);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(err.contains("charts is in 1 connection;"), "{err}");
+}
+
+#[test]
 fn ranking() {
     let f = Folder::started();
     f.ok(&[
         "add",
         "charts=a long description that never says it again, only other things",
-        "charts+dana=charts charts charts",
+        "charts-team=charts charts charts",
         "short=charts",
         "long=charts and then a lot of other words that water it down",
     ]);
     let out = f.ok(&["search", "charts"]);
     let order: Vec<_> = out.lines().map(|l| l.split('=').next().unwrap()).collect();
     // Exact name, then the name hit, then descriptions with the shorter one first.
-    assert_eq!(order, ["charts", "charts+dana", "short", "long"]);
+    assert_eq!(order, ["charts", "charts-team", "short", "long"]);
 
     // A rare word beats a common one.
     f.ok(&["add", "p=common", "q=common", "r=common", "s=unusual"]);

@@ -38,10 +38,12 @@ can never be out of date.
 - Settings are the common `k1 = 1.2`, `b = 0.75`.
 - A word in a name counts three times as much as one in a description.
 - An entry whose name is exactly what you searched for always comes first.
+- Searching `steve` does not list its connections, only how many there are. A
+  word can have thousands, and the `+` is how you ask for one.
 - Matching is on whole words: `chart` does not match `charts`, but if `chart`
   is nowhere in the store, `stl` suggests `charts`.
 
-The ranking was compared with SQLite FTS5 for 172 one-word queries, and with a
+The ranking was compared with SQLite FTS5 for 139 one-word queries, and with a
 separate Python version for 89 two-word queries, over 5,000 entries. All agreed.
 
 Median time per command, including starting the program (made-up entries of

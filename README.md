@@ -14,6 +14,9 @@ added steve steve+charts
 
 $ stl search steve
 steve=runs the data team
+stl: steve is in 1 connection; search steve+name to see one
+
+$ stl search steve+charts
 steve+charts=steve owns the chart service
 ```
 
@@ -31,8 +34,8 @@ cargo install --git https://github.com/theKingSTL/stl-cli
 |---|---|
 | `stl start` | Make a store in this folder, ready to use. Safe to run again. |
 | `stl add steve steve+charts="text"` | Add names, with or without a description |
-| `stl search steve charts` | Entries with either word, best match first |
-| `stl search steve+charts` | Entries with both words |
+| `stl search steve charts` | Single words matching either, best first, and a count of their connections |
+| `stl search steve+charts` | That connection, and any entry with both words |
 | `stl modify steve="new text"` | Replace a description (`steve=` clears it) |
 | `stl delete steve+charts` | Delete exactly that name |
 | `stl help` | Everything above, plus exit codes |

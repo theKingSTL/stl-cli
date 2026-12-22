@@ -180,6 +180,14 @@ fn search(args: &[String]) -> Outcome {
             results.entries.len()
         );
     }
+    for (word, count) in &results.connections {
+        let noun = if *count == 1 {
+            "connection"
+        } else {
+            "connections"
+        };
+        eprintln!("stl: {word} is in {count} {noun}; search {word}+name to see one");
+    }
     for word in &results.unknown {
         let similar = search::similar_words(&entries, word);
         if similar.is_empty() {
@@ -192,7 +200,12 @@ fn search(args: &[String]) -> Outcome {
         }
     }
     if results.entries.is_empty() {
-        return Err(Failure::No("no matches".to_string()));
+        let message = if results.connections.is_empty() {
+            "no matches"
+        } else {
+            "no single words match"
+        };
+        return Err(Failure::No(message.to_string()));
     }
     Ok(())
 }

@@ -16,6 +16,8 @@ pub struct Results<'a> {
     pub entries: Vec<&'a Entry>,
     /// Searched words that appear nowhere in the store.
     pub unknown: Vec<String>,
+    /// Words searched on their own, with how many connections contain them.
+    pub connections: Vec<(String, usize)>,
 }
 
 struct Hit<'a> {
@@ -25,8 +27,14 @@ struct Hit<'a> {
     length: f64,
 }
 
-/// An entry matches if any query matches: `a` needs that word,
-/// `a+b` needs both. Entries whose name is a query come before the rest.
+impl Hit<'_> {
+    fn is_connection(&self) -> bool {
+        self.entry.key.contains('+')
+    }
+}
+
+/// An entry matches if any query matches. `a` finds single words that contain it,
+/// and only counts connections. `a+b` finds any entry that contains both. Entries whose name is a query come before the rest.
 pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
     let names: Vec<String> = queries.iter().map(|q| key::identity(q)).collect();
     let words: BTreeSet<&str> = queries.iter().flat_map(|q| q.split('+')).collect();
@@ -79,6 +87,7 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
         .filter_map(|hit| {
             let matched: BTreeSet<usize> = queries
                 .iter()
+                .filter(|q| q.len() > 1 || !hit.is_connection())
                 .filter(|q| q.iter().all(|&i| hit.counts[i] > 0.0))
                 .flatten()
                 .copied()
@@ -97,7 +106,19 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
         .filter(|&i| hits.iter().all(|h| h.counts[i] == 0.0))
         .map(|i| words[i].to_string())
         .collect();
+    let connections = (0..words.len())
+        .filter(|&i| queries.iter().any(|q| q[..] == [i]))
+        .map(|i| {
+            let count = hits
+                .iter()
+                .filter(|h| h.is_connection() && h.counts[i] > 0.0)
+                .count();
+            (words[i].to_string(), count)
+        })
+        .filter(|(_, count)| *count > 0)
+        .collect();
     Results {
+        connections,
         entries: ranked.into_iter().map(|(_, _, entry)| entry).collect(),
         unknown,
     }
