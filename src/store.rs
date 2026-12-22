@@ -47,7 +47,9 @@ impl Store {
     pub fn find(folder: &Path) -> Option<Store> {
         folder
             .ancestors()
-            .map(|f| Store { dir: f.join(".stl") })
+            .map(|f| Store {
+                dir: f.join(".stl"),
+            })
             .find(|s| s.path().is_file())
     }
 
@@ -88,8 +90,7 @@ impl Store {
         lock.lock().map_err(|e| describe(&self.dir, e))?;
         let mut entries = self.read()?;
         let result = change(&mut entries)?;
-        self.save(&entries)
-            .map_err(|e| describe(&self.path(), e))?;
+        self.save(&entries).map_err(|e| describe(&self.path(), e))?;
         Ok(result)
     }
 

@@ -60,7 +60,12 @@ fn run_in(folder: &Path, args: &[&str]) -> (i32, String, String) {
 #[test]
 fn full_life_of_an_entry() {
     let f = Folder::started();
-    f.ok(&["add", "steve=runs the data team", "steve+charts=owns charts", "charts"]);
+    f.ok(&[
+        "add",
+        "steve=runs the data team",
+        "steve+charts=owns charts",
+        "charts",
+    ]);
     assert_eq!(
         f.words(),
         "charts\nsteve+charts=owns charts\nsteve=runs the data team\n"
@@ -124,13 +129,20 @@ fn ranking() {
 
     // A rare word beats a common one.
     f.ok(&["add", "p=common", "q=common", "r=common", "s=unusual"]);
-    assert!(f.ok(&["search", "common", "unusual"]).starts_with("s=unusual\n"));
+    assert!(
+        f.ok(&["search", "common", "unusual"])
+            .starts_with("s=unusual\n")
+    );
 }
 
 #[test]
 fn hyphenated_words_match_whole_or_by_part() {
     let f = Folder::started();
-    f.ok(&["add", "api-gateway=front door", "note=the api-gateway is slow"]);
+    f.ok(&[
+        "add",
+        "api-gateway=front door",
+        "note=the api-gateway is slow",
+    ]);
     assert_eq!(f.ok(&["search", "gateway"]).lines().count(), 2);
     assert_eq!(f.ok(&["search", "api-gateway"]).lines().count(), 2);
 }

@@ -40,7 +40,10 @@ fn main() -> ExitCode {
 fn run() -> Outcome {
     let args = std::env::args_os()
         .skip(1)
-        .map(|a| a.into_string().map_err(|a| format!("{a:?} is not valid UTF-8")))
+        .map(|a| {
+            a.into_string()
+                .map_err(|a| format!("{a:?} is not valid UTF-8"))
+        })
         .collect::<Result<Vec<String>, String>>()?;
     let Some((command, args)) = args.split_first() else {
         return print(HELP.trim_end());
@@ -65,7 +68,10 @@ fn start(args: &[String]) -> Outcome {
     let outer = folder.parent().and_then(Store::find);
     let (store, created) = Store::start(&folder)?;
     let count = store.read()?.len();
-    print(format!("ready: {} ({count} entries)", store.path().display()))?;
+    print(format!(
+        "ready: {} ({count} entries)",
+        store.path().display()
+    ))?;
     if let (true, Some(outer)) = (created, outer) {
         print(format!(
             "note: commands here now use this new store, not {}",
@@ -113,7 +119,9 @@ fn modify(args: &[String]) -> Outcome {
         .into_iter()
         .map(|(key, description)| match description {
             Some(description) => Ok((key, description)),
-            None => Err(format!("'{key}' needs a new description, like {key}=\"text\"")),
+            None => Err(format!(
+                "'{key}' needs a new description, like {key}=\"text\""
+            )),
         })
         .collect::<Result<Vec<_>, String>>()?;
     let modified = find_store()?.update(|entries| {
@@ -167,14 +175,20 @@ fn search(args: &[String]) -> Outcome {
         print(entry)?;
     }
     if results.entries.len() > limit {
-        eprintln!("stl: showing {limit} of {}; use -n to see more", results.entries.len());
+        eprintln!(
+            "stl: showing {limit} of {}; use -n to see more",
+            results.entries.len()
+        );
     }
     for word in &results.unknown {
         let similar = search::similar_words(&entries, word);
         if similar.is_empty() {
             eprintln!("stl: '{word}' is not in the store");
         } else {
-            eprintln!("stl: '{word}' is not in the store; similar: {}", similar.join(" "));
+            eprintln!(
+                "stl: '{word}' is not in the store; similar: {}",
+                similar.join(" ")
+            );
         }
     }
     if results.entries.is_empty() {

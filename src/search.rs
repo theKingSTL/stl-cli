@@ -34,7 +34,11 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
     // Each query as positions in `words`.
     let queries: Vec<Vec<usize>> = queries
         .iter()
-        .map(|q| q.split('+').filter_map(|w| words.binary_search(&w).ok()).collect())
+        .map(|q| {
+            q.split('+')
+                .filter_map(|w| words.binary_search(&w).ok())
+                .collect()
+        })
         .collect();
 
     let mut hits = Vec::new();
@@ -129,7 +133,9 @@ fn each_word(text: &str, mut found: impl FnMut(&str)) {
         }
         found(word);
         if word.contains(joiner) {
-            word.split(joiner).filter(|p| !p.is_empty()).for_each(&mut found);
+            word.split(joiner)
+                .filter(|p| !p.is_empty())
+                .for_each(&mut found);
         }
     }
 }
