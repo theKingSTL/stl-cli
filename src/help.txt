@@ -1,0 +1,32 @@
+stl - a tiny keyword store for people and agents
+
+A name is a word (steve) or two connected words (steve+charts).
+Any name can have a description. Order does not matter: charts+steve is the
+same connection as steve+charts. Names are always stored in lowercase.
+
+commands
+  stl start                      make a store in this folder, ready to use
+  stl add <name[=text]>...       add names, with or without a description
+  stl search [-n N] <name>...    find entries, best match first (20 unless -n)
+  stl modify <name=text>...      replace descriptions (name= clears one)
+  stl delete <name>...           delete exactly these names
+  stl help                       show this
+
+search
+  stl search steve charts        entries with steve OR charts
+  stl search steve+charts        entries with steve AND charts
+  Names and descriptions are both searched. Whole words only.
+
+examples
+  stl add steve="runs the data team" steve+charts="steve owns the chart service"
+  stl search steve
+  stl modify steve+charts="moved to dana in may"
+  stl delete steve+charts
+
+good to know
+  Results print as name=description, one per line.
+  Each add, modify or delete does all of its names or none of them.
+  Commands use the nearest .stl folder, here or in a folder above.
+  Everything is in .stl/words, a text file you can read, commit or copy.
+  Exit codes: 0 done, 1 nothing matched / name missing / name already there,
+  2 wrong usage or another error.

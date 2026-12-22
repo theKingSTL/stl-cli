@@ -1,0 +1,227 @@
+//! Runs the real binary against a throwaway folder.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Folder {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("stl-test-{}-{id}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        Folder(path)
+    }
+
+    fn started() -> Folder {
+        let folder = Folder::new();
+        folder.ok(&["start"]);
+        folder
+    }
+
+    /// Exit code, stdout, stderr.
+    fn run(&self, args: &[&str]) -> (i32, String, String) {
+        run_in(&self.0, args)
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let (code, out, err) = self.run(args);
+        assert_eq!(code, 0, "{args:?}: {err}");
+        out
+    }
+
+    fn words(&self) -> String {
+        fs::read_to_string(self.0.join(".stl/words")).unwrap()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run_in(folder: &Path, args: &[&str]) -> (i32, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_stl"))
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn full_life_of_an_entry() {
+    let f = Folder::started();
+    f.ok(&["add", "steve=runs the data team", "steve+charts=owns charts", "charts"]);
+    assert_eq!(
+        f.words(),
+        "charts\nsteve+charts=owns charts\nsteve=runs the data team\n"
+    );
+    f.ok(&["modify", "steve=on leave"]);
+    assert!(f.ok(&["search", "steve"]).starts_with("steve=on leave\n"));
+    f.ok(&["delete", "steve", "charts"]);
+    assert_eq!(f.words(), "steve+charts=owns charts\n");
+}
+
+#[test]
+fn connection_order_and_case_do_not_matter() {
+    let f = Folder::started();
+    f.ok(&["add", "Steve+Charts=one"]);
+    assert_eq!(f.run(&["add", "charts+steve=two"]).0, 1);
+    f.ok(&["modify", "charts+STEVE=two"]);
+    assert_eq!(f.words(), "steve+charts=two\n");
+    assert_eq!(f.ok(&["search", "charts+steve"]), "steve+charts=two\n");
+    f.ok(&["delete", "charts+steve"]);
+    assert_eq!(f.words(), "");
+}
+
+#[test]
+fn a_failed_batch_changes_nothing() {
+    let f = Folder::started();
+    f.ok(&["add", "a=1", "b=2"]);
+    for args in [
+        &["add", "c", "a"][..],
+        &["add", "c", "c"],
+        &["modify", "a=9", "c=9"],
+        &["delete", "a", "c"],
+    ] {
+        assert_eq!(f.run(args).0, 1, "{args:?}");
+        assert_eq!(f.words(), "a=1\nb=2\n", "{args:?}");
+    }
+}
+
+#[test]
+fn list_is_or_and_plus_is_and() {
+    let f = Folder::started();
+    f.ok(&["add", "x=red apple", "y=red car", "z=green apple"]);
+    assert_eq!(f.ok(&["search", "red", "apple"]).lines().count(), 3);
+    assert_eq!(f.ok(&["search", "red+apple"]), "x=red apple\n");
+    assert_eq!(f.ok(&["search", "red+apple", "car"]).lines().count(), 2);
+}
+
+#[test]
+fn ranking() {
+    let f = Folder::started();
+    f.ok(&[
+        "add",
+        "charts=a long description that never says it again, only other things",
+        "charts+dana=charts charts charts",
+        "short=charts",
+        "long=charts and then a lot of other words that water it down",
+    ]);
+    let out = f.ok(&["search", "charts"]);
+    let order: Vec<_> = out.lines().map(|l| l.split('=').next().unwrap()).collect();
+    // Exact name, then the name hit, then descriptions with the shorter one first.
+    assert_eq!(order, ["charts", "charts+dana", "short", "long"]);
+
+    // A rare word beats a common one.
+    f.ok(&["add", "p=common", "q=common", "r=common", "s=unusual"]);
+    assert!(f.ok(&["search", "common", "unusual"]).starts_with("s=unusual\n"));
+}
+
+#[test]
+fn hyphenated_words_match_whole_or_by_part() {
+    let f = Folder::started();
+    f.ok(&["add", "api-gateway=front door", "note=the api-gateway is slow"]);
+    assert_eq!(f.ok(&["search", "gateway"]).lines().count(), 2);
+    assert_eq!(f.ok(&["search", "api-gateway"]).lines().count(), 2);
+}
+
+#[test]
+fn misses_exit_1_and_suggest_similar_words() {
+    let f = Folder::started();
+    f.ok(&["add", "charts=x"]);
+    let (code, out, err) = f.run(&["search", "chart"]);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(err.contains("similar: charts"), "{err}");
+}
+
+#[test]
+fn limit() {
+    let f = Folder::started();
+    let names: Vec<String> = (0..25).map(|i| format!("w{i}=same")).collect();
+    let mut args = vec!["add"];
+    args.extend(names.iter().map(String::as_str));
+    f.ok(&args);
+    let (_, out, err) = f.run(&["search", "same"]);
+    assert_eq!(out.lines().count(), 20);
+    assert!(err.contains("20 of 25"), "{err}");
+    assert_eq!(f.ok(&["search", "-n", "25", "same"]).lines().count(), 25);
+}
+
+#[test]
+fn descriptions_stay_on_one_line_and_keep_everything_else() {
+    let f = Folder::started();
+    f.ok(&["add", "a=one\ntwo\tthree", r"b=C:\new x=1 + y=2 'q'"]);
+    assert_eq!(f.words(), "a=one two three\nb=C:\\new x=1 + y=2 'q'\n");
+}
+
+#[test]
+fn bad_usage_exits_2() {
+    let f = Folder::started();
+    for args in [
+        &["nope"][..],
+        &["add"],
+        &["search"],
+        &["add", "two words"],
+        &["add", "a+"],
+        &["add", "a+a"],
+        &["add", "a+b+c"],
+        &["add", "-x"],
+        &["modify", "a"],
+        &["delete", "a=1"],
+        &["search", "-n", "0", "a"],
+        &["search", "-n"],
+        &["start", "x"],
+    ] {
+        assert_eq!(f.run(args).0, 2, "{args:?}");
+    }
+}
+
+#[test]
+fn stores_are_found_from_below_and_isolated() {
+    let f = Folder::started();
+    f.ok(&["add", "outer"]);
+    let inner = f.0.join("inner");
+    fs::create_dir(&inner).unwrap();
+    assert_eq!(run_in(&inner, &["search", "outer"]).0, 0);
+    assert!(run_in(&inner, &["start"]).1.contains("note:"));
+    assert_eq!(run_in(&inner, &["search", "outer"]).0, 1);
+    // Starting again keeps what is there.
+    assert!(f.ok(&["start"]).contains("(1 entries)"));
+}
+
+#[test]
+fn no_store_or_a_damaged_store_exits_2() {
+    let f = Folder::new();
+    let (code, _, err) = f.run(&["search", "a"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("stl start"), "{err}");
+
+    f.ok(&["start"]);
+    fs::write(f.0.join(".stl/words"), "a+b=1\nb+a=2\n").unwrap();
+    let (code, _, err) = f.run(&["add", "c"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("words:2:"), "{err}");
+    assert_eq!(f.words(), "a+b=1\nb+a=2\n");
+}
+
+#[test]
+fn writers_at_the_same_time_lose_nothing() {
+    let f = Folder::started();
+    std::thread::scope(|s| {
+        for i in 0..40 {
+            let f = &f;
+            s.spawn(move || f.ok(&["add", &format!("w{i}=x")]));
+        }
+    });
+    assert_eq!(f.words().lines().count(), 40);
+}

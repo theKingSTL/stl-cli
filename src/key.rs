@@ -1,0 +1,42 @@
+//! Names: a word (`steve`) or a connection between two words (`steve+charts`).
+
+/// Checks a name and lowercases it. The order of a connection is kept as typed.
+pub fn parse(raw: &str) -> Result<String, String> {
+    let key = raw.to_lowercase();
+    let words: Vec<&str> = key.split('+').collect();
+    if let Some(bad) = words.iter().find(|w| !is_word(w)) {
+        return Err(if bad.is_empty() {
+            format!("'{raw}' is missing a word; use name or name+name")
+        } else {
+            format!(
+                "'{bad}' is not a word; use letters and digits, with - or _ inside (for a description write name=\"description\")"
+            )
+        });
+    }
+    if words.len() > 2 {
+        return Err(format!(
+            "'{raw}' connects more than two words; add each pair instead, like {}+{} {}+{}",
+            words[0], words[1], words[1], words[2]
+        ));
+    }
+    if words.len() == 2 && words[0] == words[1] {
+        return Err(format!("'{raw}' connects a word to itself"));
+    }
+    Ok(key)
+}
+
+/// One identity per connection: `steve+charts` and `charts+steve` are the same.
+pub fn identity(key: &str) -> String {
+    match key.split_once('+') {
+        Some((a, b)) if a > b => format!("{b}+{a}"),
+        _ => key.to_string(),
+    }
+}
+
+fn is_word(word: &str) -> bool {
+    word.starts_with(char::is_alphanumeric)
+        && word.ends_with(char::is_alphanumeric)
+        && word
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+}
