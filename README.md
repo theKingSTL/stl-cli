@@ -48,14 +48,15 @@ leaves `steve+charts` in place.
 
 ## Give it to an agent
 
-Run `stl start` in the project, then put this in its `CLAUDE.md` or `AGENTS.md`:
+With `stl` installed, run this in Claude Code:
 
-```md
-This project keeps shared knowledge in `stl`. Run `stl help` once to learn it.
-Before asking what a name means, run `stl search <word>`.
-When you learn a lasting fact, save it with `stl add word="fact"` or
-`stl add word+word="how they connect"`.
 ```
+/plugin install stl --marketplace theKingSTL/stl-cli
+```
+
+The agent then looks words up in `stl`, saves what it learns, and gets a
+reminder to save lasting facts each time a long conversation is compacted.
+For other agents, copy [skills/stl/SKILL.md](skills/stl/SKILL.md).
 
 ## One store per folder
 

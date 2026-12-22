@@ -1,0 +1,11 @@
+{
+  "name": "stl",
+  "owner": { "name": "theKingSTL" },
+  "plugins": [
+    {
+      "name": "stl",
+      "source": "./",
+      "description": "Lets agents look up and maintain what words mean, using the stl command"
+    }
+  ]
+}
