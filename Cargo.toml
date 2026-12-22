@@ -1,6 +1,6 @@
 [package]
 name = "stl"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.89" # File::lock
 description = "A tiny keyword store for people and agents: words, word+word connections, BM25 search"

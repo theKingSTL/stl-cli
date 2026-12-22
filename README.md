@@ -56,7 +56,7 @@ With `stl` installed, run this in Claude Code:
 
 The agent then looks words up in `stl`, saves what it learns, and gets a
 reminder to save lasting facts each time a long conversation is compacted.
-For other agents, copy [skills/stl/SKILL.md](skills/stl/SKILL.md).
+For other agents, copy [skills/stl/SKILL.md](https://github.com/theKingSTL/stl-cli/blob/main/skills/stl/SKILL.md).
 
 ## One store per folder
 
@@ -64,4 +64,4 @@ Each `stl start` makes its own separate `.stl` folder, and commands use the
 nearest one, looking upward like git does. Run `stl start` in your home folder
 to get one store that works everywhere below it.
 
-How it works and why: [docs/design.md](docs/design.md).
+How it works and why: [docs/design.md](https://github.com/theKingSTL/stl-cli/blob/main/docs/design.md).
