@@ -1,5 +1,12 @@
 # Design
 
+## The goal
+
+One search is enough for an agent to learn what a word means here, and how it
+relates to other words. `tests/lookups` holds stores with questions and the
+answers one search must give. To improve `stl`, add a question it gets wrong,
+then fix it without breaking the others or printing much more.
+
 ## Like a container, without one
 
 What we want from a container is: one command to start, nothing else to
@@ -38,10 +45,14 @@ can never be out of date.
 - Settings are the common `k1 = 1.2`, `b = 0.75`.
 - A word in a name counts three times as much as one in a description.
 - An entry whose name is exactly what you searched for always comes first.
-- Searching `merlin` does not list its connections, only how many there are. A
-  word can have thousands, and the `+` is how you ask for one.
+- Searching `merlin` names up to 10 of its connections, so you know what to ask
+  for with `+`. A word can have thousands, so it does not print them in full.
+- If a word is only in connections, those are the answer. If nothing has both
+  words of `a+b`, each is searched on its own, and `stl` says so.
 - Matching is on whole words: `dragon` does not match `dragons`, but if `dragon`
-  is nowhere in the store, `stl` suggests `dragons`.
+  is nowhere in the store, `stl` says so and shows `dragons`. It does this for
+  plurals and hyphens only. For a likely typo it suggests the word instead,
+  because `user1` and `user2` are one letter apart too.
 
 The ranking was compared with SQLite FTS5 for 139 one-word queries, and with a
 separate Python version for 89 two-word queries, over 5,000 entries. All agreed.

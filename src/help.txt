@@ -2,7 +2,8 @@ stl - a tiny keyword store for people and agents
 
 A name is a word (merlin) or two connected words (merlin+arthur).
 Any name can have a description. Order does not matter: arthur+merlin is the
-same connection as merlin+arthur. Names are always stored in lowercase.
+same connection as merlin+arthur. Names are always stored in lowercase, with
+hyphens for spaces: "Round Table" is round-table.
 
 commands
   stl start                      make a store in this folder, ready to use
@@ -13,11 +14,13 @@ commands
   stl help                       show this
 
 search
-  stl search merlin              single words with merlin, and a count of its
+  stl search merlin              single words with merlin, and the names of its
                                  connections
   stl search merlin arthur       the same for merlin OR arthur
-  stl search merlin+arthur       the connection, and entries with both words
-  Names and descriptions are both searched. Whole words only.
+  stl search merlin+arthur       the connection, and entries with both words;
+                                 if there are none, each word on its own
+  Names and descriptions are both searched. Whole words only, but a
+  plural or a missing hyphen still finds the word.
 
 examples
   stl add merlin="a forest wizard" merlin+arthur="merlin teaches arthur"

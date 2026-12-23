@@ -14,7 +14,7 @@ added merlin merlin+arthur
 
 $ stl search merlin
 merlin=a wizard who lives in the forest
-stl: merlin is in 1 connection; search merlin+name to see one
+stl: merlin is also in merlin+arthur
 
 $ stl search merlin+arthur
 merlin+arthur=merlin teaches arthur
@@ -37,14 +37,15 @@ That gives you the `stl` command. To build it from source instead, with
 |---|---|
 | `stl start` | Make a store in this folder, ready to use. Safe to run again. |
 | `stl add merlin merlin+arthur="text"` | Add names, with or without a description |
-| `stl search merlin arthur` | Single words matching either, best first, and a count of their connections |
-| `stl search merlin+arthur` | That connection, and any entry with both words |
+| `stl search merlin arthur` | Single words matching either, best first, and the names of their connections |
+| `stl search merlin+arthur` | That connection, and any entry with both words; if none, each word |
 | `stl modify merlin="new text"` | Replace a description (`merlin=` clears it) |
 | `stl delete merlin+arthur` | Delete exactly that name |
 | `stl help` | Everything above, plus exit codes |
 
 `merlin+arthur` and `arthur+merlin` are the same connection. Deleting `merlin`
-leaves `merlin+arthur` in place.
+leaves `merlin+arthur` in place. `round table`, `roundtable` and `round-tables` all
+find `round-table`.
 
 ## Give it to an agent
 

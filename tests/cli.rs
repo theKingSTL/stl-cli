@@ -113,7 +113,7 @@ fn list_is_or_and_plus_is_and() {
 }
 
 #[test]
-fn connections_are_counted_until_you_type_the_plus() {
+fn connections_are_named_until_you_type_the_plus() {
     let f = Folder::started();
     f.ok(&[
         "add",
@@ -124,12 +124,15 @@ fn connections_are_counted_until_you_type_the_plus() {
     ]);
     let (code, out, err) = f.run(&["search", "merlin"]);
     assert_eq!((code, out.as_str()), (0, "merlin=mage\nnote=ask merlin\n"));
-    assert!(err.contains("merlin is in 2 connections"), "{err}");
+    assert!(
+        err.contains("merlin is also in merlin+arthur guinevere+merlin\n"),
+        "{err}"
+    );
     assert_eq!(f.ok(&["search", "arthur+merlin"]), "merlin+arthur=tutor\n");
-    // Only connections contain it: nothing to show, but the count says why.
+    // Only a connection contains it, so that is the answer.
     let (code, out, err) = f.run(&["search", "arthur"]);
-    assert_eq!((code, out.as_str()), (1, ""));
-    assert!(err.contains("arthur is in 1 connection;"), "{err}");
+    assert_eq!((code, out.as_str()), (0, "merlin+arthur=tutor\n"));
+    assert_eq!(err, "");
 }
 
 #[test]
@@ -171,9 +174,37 @@ fn hyphenated_words_match_whole_or_by_part() {
 fn misses_exit_1_and_suggest_similar_words() {
     let f = Folder::started();
     f.ok(&["add", "dragons=x"]);
-    let (code, out, err) = f.run(&["search", "dragon"]);
-    assert_eq!((code, out.as_str()), (1, ""));
-    assert!(err.contains("similar: dragons"), "{err}");
+    for close in ["drag", "drakons"] {
+        let (code, out, err) = f.run(&["search", close]);
+        assert_eq!((code, out.as_str()), (1, ""));
+        assert!(err.contains("similar: dragons"), "{err}");
+    }
+}
+
+#[test]
+fn other_forms_of_a_word_are_found() {
+    let f = Folder::started();
+    f.ok(&["add", "Round Table=big", "arthur=king", "knight=x"]);
+    for form in ["round table", "roundtable", "round_table", "round-tables"] {
+        assert_eq!(f.ok(&["search", form]), "round-table=big\n");
+    }
+    assert_eq!(f.ok(&["search", "arthur knight"]).lines().count(), 2);
+    let (_, out, err) = f.run(&["search", "arthur+knights"]);
+    assert_eq!(out.lines().count(), 2);
+    assert!(err.contains("nothing connects arthur+knight;"), "{err}");
+    assert_eq!(f.run(&["delete", "knights"]).0, 1);
+}
+
+#[test]
+fn a_word_with_many_connections_names_only_some() {
+    let f = Folder::started();
+    let names: Vec<String> = (10..35).map(|i| format!("arthur+w{i}")).collect();
+    let mut args = vec!["add", "arthur=king"];
+    args.extend(names.iter().map(String::as_str));
+    f.ok(&args);
+    let (_, out, err) = f.run(&["search", "arthur"]);
+    assert_eq!(out, "arthur=king\n");
+    assert!(err.ends_with("arthur+w19 and 15 more\n"), "{err}");
 }
 
 #[test]
@@ -216,7 +247,7 @@ fn bad_usage_exits_2() {
         &["nope"][..],
         &["add"],
         &["search"],
-        &["add", "two words"],
+        &["add", "what?"],
         &["add", "a+"],
         &["add", "a+a"],
         &["add", "a+b+c"],

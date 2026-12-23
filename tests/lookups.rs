@@ -13,10 +13,7 @@ fn check(name: &str, text: &str) {
 
     let (mut total, mut size, mut wrong) = (0, 0, Vec::new());
     for question in questions.lines().filter(|l| !l.is_empty()) {
-        let (query, wanted) = question
-            .trim_start_matches('?')
-            .split_once(" => ")
-            .unwrap();
+        let (query, wanted) = question.trim_start_matches('?').split_once(" => ").unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_stl"))
             .args(["search", query.trim()])
             .current_dir(&folder)
