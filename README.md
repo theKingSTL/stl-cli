@@ -9,15 +9,15 @@ $ stl start
 ready: /work/.stl/words (0 entries)
 next: stl add name="description" name+name="how they connect", or stl help
 
-$ stl add steve="runs the data team" steve+charts="steve owns the chart service"
-added steve steve+charts
+$ stl add merlin="a wizard who lives in the forest" merlin+arthur="merlin teaches arthur"
+added merlin merlin+arthur
 
-$ stl search steve
-steve=runs the data team
-stl: steve is in 1 connection; search steve+name to see one
+$ stl search merlin
+merlin=a wizard who lives in the forest
+stl: merlin is in 1 connection; search merlin+name to see one
 
-$ stl search steve+charts
-steve+charts=steve owns the chart service
+$ stl search merlin+arthur
+merlin+arthur=merlin teaches arthur
 ```
 
 ## Install
@@ -36,15 +36,15 @@ That gives you the `stl` command. To build it from source instead, with
 | Command | What it does |
 |---|---|
 | `stl start` | Make a store in this folder, ready to use. Safe to run again. |
-| `stl add steve steve+charts="text"` | Add names, with or without a description |
-| `stl search steve charts` | Single words matching either, best first, and a count of their connections |
-| `stl search steve+charts` | That connection, and any entry with both words |
-| `stl modify steve="new text"` | Replace a description (`steve=` clears it) |
-| `stl delete steve+charts` | Delete exactly that name |
+| `stl add merlin merlin+arthur="text"` | Add names, with or without a description |
+| `stl search merlin arthur` | Single words matching either, best first, and a count of their connections |
+| `stl search merlin+arthur` | That connection, and any entry with both words |
+| `stl modify merlin="new text"` | Replace a description (`merlin=` clears it) |
+| `stl delete merlin+arthur` | Delete exactly that name |
 | `stl help` | Everything above, plus exit codes |
 
-`steve+charts` and `charts+steve` are the same connection. Deleting `steve`
-leaves `steve+charts` in place.
+`merlin+arthur` and `arthur+merlin` are the same connection. Deleting `merlin`
+leaves `merlin+arthur` in place.
 
 ## Give it to an agent
 

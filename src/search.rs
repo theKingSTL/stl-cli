@@ -126,7 +126,7 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
     }
 }
 
-/// Up to five stored words that start the same way: `chart` finds `charts`.
+/// Up to five stored words that start the same way: `dragon` finds `dragons`.
 pub fn similar_words(entries: &Entries, word: &str) -> Vec<String> {
     let long_enough = |w: &str| w.chars().count() >= 3;
     let mut similar = BTreeSet::new();
@@ -145,7 +145,7 @@ pub fn similar_words(entries: &Entries, word: &str) -> Vec<String> {
     similar.into_iter().take(5).collect()
 }
 
-/// Splits text into lowercase words. `api-gateway` gives `api-gateway`, `api` and `gateway`.
+/// Splits text into lowercase words. `round-table` gives `round-table`, `round` and `table`.
 fn each_word(text: &str, mut found: impl FnMut(&str)) {
     // Most text is already plain lowercase, so avoid copying it.
     let lowercase = |b: u8| b.is_ascii() && !b.is_ascii_uppercase();

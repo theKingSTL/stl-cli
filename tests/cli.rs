@@ -62,29 +62,29 @@ fn full_life_of_an_entry() {
     let f = Folder::started();
     f.ok(&[
         "add",
-        "steve=runs the data team",
-        "steve+charts=owns charts",
-        "charts",
+        "merlin=a wizard who lives in the forest",
+        "merlin+arthur=his teacher",
+        "arthur",
     ]);
     assert_eq!(
         f.words(),
-        "charts\nsteve+charts=owns charts\nsteve=runs the data team\n"
+        "arthur\nmerlin+arthur=his teacher\nmerlin=a wizard who lives in the forest\n"
     );
-    f.ok(&["modify", "steve=on leave"]);
-    assert!(f.ok(&["search", "steve"]).starts_with("steve=on leave\n"));
-    f.ok(&["delete", "steve", "charts"]);
-    assert_eq!(f.words(), "steve+charts=owns charts\n");
+    f.ok(&["modify", "merlin=asleep"]);
+    assert!(f.ok(&["search", "merlin"]).starts_with("merlin=asleep\n"));
+    f.ok(&["delete", "merlin", "arthur"]);
+    assert_eq!(f.words(), "merlin+arthur=his teacher\n");
 }
 
 #[test]
 fn connection_order_and_case_do_not_matter() {
     let f = Folder::started();
-    f.ok(&["add", "Steve+Charts=one"]);
-    assert_eq!(f.run(&["add", "charts+steve=two"]).0, 1);
-    f.ok(&["modify", "charts+STEVE=two"]);
-    assert_eq!(f.words(), "steve+charts=two\n");
-    assert_eq!(f.ok(&["search", "charts+steve"]), "steve+charts=two\n");
-    f.ok(&["delete", "charts+steve"]);
+    f.ok(&["add", "Merlin+Arthur=one"]);
+    assert_eq!(f.run(&["add", "arthur+merlin=two"]).0, 1);
+    f.ok(&["modify", "arthur+MERLIN=two"]);
+    assert_eq!(f.words(), "merlin+arthur=two\n");
+    assert_eq!(f.ok(&["search", "arthur+merlin"]), "merlin+arthur=two\n");
+    f.ok(&["delete", "arthur+merlin"]);
     assert_eq!(f.words(), "");
 }
 
@@ -117,19 +117,19 @@ fn connections_are_counted_until_you_type_the_plus() {
     let f = Folder::started();
     f.ok(&[
         "add",
-        "steve=person",
-        "steve+charts=owner",
-        "dana+steve",
-        "note=ask steve",
+        "merlin=mage",
+        "merlin+arthur=tutor",
+        "guinevere+merlin",
+        "note=ask merlin",
     ]);
-    let (code, out, err) = f.run(&["search", "steve"]);
-    assert_eq!((code, out.as_str()), (0, "steve=person\nnote=ask steve\n"));
-    assert!(err.contains("steve is in 2 connections"), "{err}");
-    assert_eq!(f.ok(&["search", "charts+steve"]), "steve+charts=owner\n");
+    let (code, out, err) = f.run(&["search", "merlin"]);
+    assert_eq!((code, out.as_str()), (0, "merlin=mage\nnote=ask merlin\n"));
+    assert!(err.contains("merlin is in 2 connections"), "{err}");
+    assert_eq!(f.ok(&["search", "arthur+merlin"]), "merlin+arthur=tutor\n");
     // Only connections contain it: nothing to show, but the count says why.
-    let (code, out, err) = f.run(&["search", "charts"]);
+    let (code, out, err) = f.run(&["search", "arthur"]);
     assert_eq!((code, out.as_str()), (1, ""));
-    assert!(err.contains("charts is in 1 connection;"), "{err}");
+    assert!(err.contains("arthur is in 1 connection;"), "{err}");
 }
 
 #[test]
@@ -137,15 +137,15 @@ fn ranking() {
     let f = Folder::started();
     f.ok(&[
         "add",
-        "charts=a long description that never says it again, only other things",
-        "charts-team=charts charts charts",
-        "short=charts",
-        "long=charts and then a lot of other words that water it down",
+        "dragons=a long description that never says it again, only other things",
+        "dragons-lair=dragons dragons dragons",
+        "short=dragons",
+        "long=dragons and then a lot of other words that water it down",
     ]);
-    let out = f.ok(&["search", "charts"]);
+    let out = f.ok(&["search", "dragons"]);
     let order: Vec<_> = out.lines().map(|l| l.split('=').next().unwrap()).collect();
     // Exact name, then the name hit, then descriptions with the shorter one first.
-    assert_eq!(order, ["charts", "charts-team", "short", "long"]);
+    assert_eq!(order, ["dragons", "dragons-lair", "short", "long"]);
 
     // A rare word beats a common one.
     f.ok(&["add", "p=common", "q=common", "r=common", "s=unusual"]);
@@ -160,20 +160,20 @@ fn hyphenated_words_match_whole_or_by_part() {
     let f = Folder::started();
     f.ok(&[
         "add",
-        "api-gateway=front door",
-        "note=the api-gateway is slow",
+        "round-table=seats the knights",
+        "note=the round-table is full",
     ]);
-    assert_eq!(f.ok(&["search", "gateway"]).lines().count(), 2);
-    assert_eq!(f.ok(&["search", "api-gateway"]).lines().count(), 2);
+    assert_eq!(f.ok(&["search", "table"]).lines().count(), 2);
+    assert_eq!(f.ok(&["search", "round-table"]).lines().count(), 2);
 }
 
 #[test]
 fn misses_exit_1_and_suggest_similar_words() {
     let f = Folder::started();
-    f.ok(&["add", "charts=x"]);
-    let (code, out, err) = f.run(&["search", "chart"]);
+    f.ok(&["add", "dragons=x"]);
+    let (code, out, err) = f.run(&["search", "dragon"]);
     assert_eq!((code, out.as_str()), (1, ""));
-    assert!(err.contains("similar: charts"), "{err}");
+    assert!(err.contains("similar: dragons"), "{err}");
 }
 
 #[test]
@@ -201,12 +201,12 @@ fn files_saved_by_windows_editors_are_read() {
     let f = Folder::started();
     fs::write(
         f.0.join(".stl/words"),
-        "\u{feff}steve=one\r\ncharts=two\r\n",
+        "\u{feff}merlin=one\r\narthur=two\r\n",
     )
     .unwrap();
-    assert_eq!(f.ok(&["search", "steve"]), "steve=one\n");
-    f.ok(&["add", "dana"]);
-    assert_eq!(f.words(), "charts=two\ndana\nsteve=one\n");
+    assert_eq!(f.ok(&["search", "merlin"]), "merlin=one\n");
+    f.ok(&["add", "guinevere"]);
+    assert_eq!(f.words(), "arthur=two\nguinevere\nmerlin=one\n");
 }
 
 #[test]

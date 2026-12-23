@@ -7,9 +7,9 @@ allowed-tools: Bash(stl *)
 Look up words here first, and keep it true as you work.
 
 - `stl start` if there is no store yet.
-- `stl search steve` says what steve is. `stl search steve+charts` says how they are related.
-- `stl add steve="runs the data team" steve+charts="owns the chart service"` saves what you learn.
-- `stl modify steve="..."` when a meaning changes. `stl delete steve` when it is gone.
+- `stl search merlin` says what merlin is. `stl search merlin+arthur` says how they are related.
+- `stl add merlin="a wizard who lives in the forest" merlin+arthur="teaches him magic"` saves what you learn.
+- `stl modify merlin="..."` when a meaning changes. `stl delete merlin` when it is gone.
 
 `+` means the two words are related. Use lowercase.
 Put how two words relate only in the `+` entry, never in either word's own description.
