@@ -1,0 +1,24 @@
+arthur=king of camelot
+camelot=the castle and its court
+excalibur=the sword only the true king can hold, aka caliburn
+merlin=a forest wizard
+round-table=where the knights meet
+arthur+camelot=arthur rules from here
+arthur+excalibur=arthur pulled it from the stone
+lancelot+arthur=best knight, later betrays him
+merlin+arthur=merlin taught arthur as a boy
+
+? arthur => arthur=king of camelot ; merlin ; excalibur
+? merlin => merlin=a forest wizard ; arthur
+? lancelot => lancelot+arthur=best knight
+? arthur+merlin => merlin+arthur=merlin taught
+? merlin+excalibur => merlin=a forest wizard ; excalibur=the sword
+? sword+king => excalibur=the sword
+? caliburn => excalibur=the sword
+? knight => lancelot+arthur=best knight
+? roundtable => round-table=where
+? round table => round-table=where
+? wizards => merlin=a forest wizard
+? excaliber => excalibur
+? art => nothing
+? dragon => nothing
