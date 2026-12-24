@@ -17,12 +17,12 @@ folder there is nothing left running, so it is always ready.
 `.stl/words` holds one `name=description` per line, the same form you type:
 
 ```
-steve+charts=steve owns the chart service
-steve=runs the data team
+merlin+arthur=merlin teaches arthur
+merlin=a wizard who lives in the forest
 ```
 
 - **Lean:** no database and no saved index.
-- **Relationships are just names.** `steve+charts` is the link, so there is no
+- **Relationships are just names.** `merlin+arthur` is the link, so there is no
   second table that can disagree with the first.
 - **Readable:** `cat`, `grep` and `git diff` work on it.
 - **Safe:** a change writes a new file, then swaps it in, so a crash leaves
@@ -38,10 +38,10 @@ can never be out of date.
 - Settings are the common `k1 = 1.2`, `b = 0.75`.
 - A word in a name counts three times as much as one in a description.
 - An entry whose name is exactly what you searched for always comes first.
-- Searching `steve` does not list its connections, only how many there are. A
+- Searching `merlin` does not list its connections, only how many there are. A
   word can have thousands, and the `+` is how you ask for one.
-- Matching is on whole words: `chart` does not match `charts`, but if `chart`
-  is nowhere in the store, `stl` suggests `charts`.
+- Matching is on whole words: `dragon` does not match `dragons`, but if `dragon`
+  is nowhere in the store, `stl` suggests `dragons`.
 
 The ranking was compared with SQLite FTS5 for 139 one-word queries, and with a
 separate Python version for 89 two-word queries, over 5,000 entries. All agreed.

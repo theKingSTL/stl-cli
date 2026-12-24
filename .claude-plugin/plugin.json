@@ -1,5 +1,5 @@
 {
   "name": "stl",
   "description": "Lets agents look up and maintain what words mean, using the stl command",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

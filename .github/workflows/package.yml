@@ -25,14 +25,16 @@ jobs:
     name: build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: PyO3/maturin-action@v1.51.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.linux }}
           rust-toolchain: stable
           args: --release --locked --out dist
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-${{ matrix.name }}
           path: dist/*.whl
@@ -50,11 +52,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv tool install --no-index --find-links dist stl-cli
@@ -62,11 +64,11 @@ jobs:
           export PATH="$(uv tool dir --bin):$PATH"
           mkdir try && cd try
           stl start
-          stl add steve="runs the data team" steve+charts="owns the chart service"
-          stl modify steve="on leave"
-          test "$(stl search steve)" = "steve=on leave"
-          test "$(stl search charts+steve)" = "steve+charts=owns the chart service"
-          stl delete steve+charts
+          stl add merlin="a wizard who lives in the forest" merlin+arthur="teaches him magic"
+          stl modify merlin="asleep in a crystal cave"
+          test "$(stl search merlin)" = "merlin=asleep in a crystal cave"
+          test "$(stl search arthur+merlin)" = "merlin+arthur=teaches him magic"
+          stl delete merlin+arthur
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -77,14 +79,16 @@ jobs:
       contents: read
       id-token: write # lets PyPI check this really is our workflow, so no password is stored
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: The tag must match the version in Cargo.toml
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv publish --trusted-publishing always dist/*

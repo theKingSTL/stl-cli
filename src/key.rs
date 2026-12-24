@@ -1,4 +1,4 @@
-//! Names: a word (`steve`) or a connection between two words (`steve+charts`).
+//! Names: a word (`merlin`) or a connection between two words (`merlin+arthur`).
 
 /// Checks a name and lowercases it. The order of a connection is kept as typed.
 pub fn parse(raw: &str) -> Result<String, String> {
@@ -37,7 +37,7 @@ fn problem(raw: &str, key: &str) -> String {
     format!("'{raw}' connects a word to itself")
 }
 
-/// One identity per connection: `steve+charts` and `charts+steve` are the same.
+/// One identity per connection: `merlin+arthur` and `arthur+merlin` are the same.
 pub fn identity(key: &str) -> String {
     match key.split_once('+') {
         Some((a, b)) if a > b => format!("{b}+{a}"),

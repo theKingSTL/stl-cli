@@ -1,8 +1,8 @@
 stl - a tiny keyword store for people and agents
 
-A name is a word (steve) or two connected words (steve+charts).
-Any name can have a description. Order does not matter: charts+steve is the
-same connection as steve+charts. Names are always stored in lowercase.
+A name is a word (merlin) or two connected words (merlin+arthur).
+Any name can have a description. Order does not matter: arthur+merlin is the
+same connection as merlin+arthur. Names are always stored in lowercase.
 
 commands
   stl start                      make a store in this folder, ready to use
@@ -13,17 +13,17 @@ commands
   stl help                       show this
 
 search
-  stl search steve               single words with steve, and a count of its
+  stl search merlin              single words with merlin, and a count of its
                                  connections
-  stl search steve charts        the same for steve OR charts
-  stl search steve+charts        the connection, and entries with both words
+  stl search merlin arthur       the same for merlin OR arthur
+  stl search merlin+arthur       the connection, and entries with both words
   Names and descriptions are both searched. Whole words only.
 
 examples
-  stl add steve="runs the data team" steve+charts="steve owns the chart service"
-  stl search steve
-  stl modify steve+charts="moved to dana in may"
-  stl delete steve+charts
+  stl add merlin="a forest wizard" merlin+arthur="merlin teaches arthur"
+  stl search merlin
+  stl modify merlin+arthur="merlin now advises king arthur"
+  stl delete merlin+arthur
 
 good to know
   Results print as name=description, one per line.
