@@ -1,8 +1,14 @@
 //! Names: a word (`merlin`) or a connection between two words (`merlin+arthur`).
 
-/// Checks a name and lowercases it. The order of a connection is kept as typed.
+/// Checks a name and lowercases it. Spaces inside a word become hyphens, so `round table`
+/// is `round-table`. The order of a connection is kept as typed.
 pub fn parse(raw: &str) -> Result<String, String> {
-    let key = raw.to_lowercase();
+    let key = raw
+        .to_lowercase()
+        .split('+')
+        .map(|word| word.split_whitespace().collect::<Vec<_>>().join("-"))
+        .collect::<Vec<_>>()
+        .join("+");
     let mut words = key.split('+');
     let valid = match (words.next(), words.next(), words.next()) {
         (Some(word), None, _) => is_word(word),

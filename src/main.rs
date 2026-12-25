@@ -11,6 +11,8 @@ use store::{Entry, Store};
 
 const HELP: &str = include_str!("help.txt");
 const DEFAULT_LIMIT: usize = 20;
+/// How many connections to name for one word.
+const MAX_NAMES: usize = 10;
 
 enum Failure {
     /// Exit 1: a normal "no", such as nothing matched.
@@ -168,9 +170,24 @@ fn search(args: &[String]) -> Outcome {
         },
         _ => (DEFAULT_LIMIT, args),
     };
-    let queries = names_only(args, "search")?;
+    let mut queries = names_only(args, "search")?;
     let entries = find_store()?.read()?;
-    let results = search::search(&entries, &queries);
+    let mut results = search::search(&entries, &queries);
+    let mut swapped = false;
+    for word in &results.unknown {
+        let forms = search::other_forms(&entries, word);
+        if !forms.is_empty() {
+            eprintln!(
+                "stl: '{word}' is not in the store; showing {}",
+                forms.join(" ")
+            );
+            queries = swap(&queries, word, &forms);
+            swapped = true;
+        }
+    }
+    if swapped {
+        results = search::search(&entries, &queries);
+    }
     for entry in results.entries.iter().take(limit) {
         print(entry)?;
     }
@@ -180,13 +197,18 @@ fn search(args: &[String]) -> Outcome {
             results.entries.len()
         );
     }
-    for (word, count) in &results.connections {
-        let noun = if *count == 1 {
-            "connection"
-        } else {
-            "connections"
+    if !results.entries.is_empty() {
+        for pair in &results.split {
+            eprintln!("stl: nothing connects {pair}; searched each word instead");
+        }
+    }
+    for (word, names) in &results.connections {
+        let more = match names.len().saturating_sub(MAX_NAMES) {
+            0 => String::new(),
+            more => format!(" and {more} more"),
         };
-        eprintln!("stl: {word} is in {count} {noun}; search {word}+name to see one");
+        let names = names[..names.len().min(MAX_NAMES)].join(" ");
+        eprintln!("stl: {word} is also in {names}{more}");
     }
     for word in &results.unknown {
         let similar = search::similar_words(&entries, word);
@@ -200,14 +222,23 @@ fn search(args: &[String]) -> Outcome {
         }
     }
     if results.entries.is_empty() {
-        let message = if results.connections.is_empty() {
-            "no matches"
-        } else {
-            "no single words match"
-        };
-        return Err(Failure::No(message.to_string()));
+        return Err(Failure::No("no matches".to_string()));
     }
     Ok(())
+}
+
+/// Replaces `word` with each of `forms`, or just the first inside a connection.
+fn swap(queries: &[String], word: &str, forms: &[String]) -> Vec<String> {
+    let mut swapped = Vec::new();
+    for query in queries {
+        match query.split_once('+') {
+            None if query == word => swapped.extend_from_slice(forms),
+            Some((a, b)) if a == word => swapped.push(format!("{}+{b}", forms[0])),
+            Some((a, b)) if b == word => swapped.push(format!("{a}+{}", forms[0])),
+            _ => swapped.push(query.clone()),
+        }
+    }
+    swapped
 }
 
 /// Reads `name` and `name=description` arguments.

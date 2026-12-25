@@ -105,7 +105,9 @@ impl Store {
     /// Unix can lock the folder itself. Windows needs a real file to lock.
     fn lock_file(&self) -> std::io::Result<File> {
         if cfg!(windows) {
-            File::create(self.dir.join("lock"))
+            let mut options = File::options();
+            options.write(true).create(true).truncate(false);
+            options.open(self.dir.join("lock"))
         } else {
             File::open(&self.dir)
         }
@@ -114,7 +116,12 @@ impl Store {
     fn save(&self, entries: &Entries) -> std::io::Result<()> {
         let text: String = entries.values().map(|e| format!("{e}\n")).collect();
         let temporary = self.dir.join("words.tmp");
-        let mut file = File::create(&temporary)?;
+        // Never write through a link someone left here: it could point at any file.
+        match fs::remove_file(&temporary) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let mut file = File::create_new(&temporary)?;
         file.set_permissions(fs::metadata(self.path())?.permissions())?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;

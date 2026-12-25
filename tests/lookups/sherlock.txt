@@ -1,0 +1,25 @@
+baker-street=where holmes and watson live
+holmes=detective with a violin
+irregulars=street children who gather news, aka the kids
+moriarty=professor who runs the crime in london
+watson=doctor who writes the stories
+holmes+moriarty=enemies, both fall at reichenbach
+holmes+watson=flatmates and friends
+lestrade+holmes=inspector who asks holmes for help
+mycroft+holmes=his older brother
+
+? holmes => holmes=detective ; watson ; mycroft
+? watson => watson=doctor ; holmes
+? lestrade => lestrade+holmes=inspector
+? mycroft => mycroft+holmes=his older brother
+? watson+holmes => holmes+watson=flatmates
+? watson+moriarty => watson=doctor ; moriarty=professor
+? street+children => irregulars=street
+? kids => irregulars=street
+? reichenbach => holmes+moriarty=enemies
+? bakerstreet => baker-street=where
+? baker street => baker-street=where
+? detectives => holmes=detective
+? moriarity => moriarty
+? hol => nothing
+? dracula => nothing

@@ -17,8 +17,10 @@ pub struct Results<'a> {
     pub entries: Vec<&'a Entry>,
     /// Searched words that appear nowhere in the store.
     pub unknown: Vec<String>,
-    /// Words searched on their own, with how many connections contain them.
-    pub connections: Vec<(String, usize)>,
+    /// Words searched on their own, with the connections that contain them but are not in `entries`.
+    pub connections: Vec<(String, Vec<&'a str>)>,
+    /// Searched connections that no entry has both words of, so each word was searched instead.
+    pub split: Vec<String>,
 }
 
 struct Hit<'a> {
@@ -34,14 +36,16 @@ impl Hit<'_> {
     }
 }
 
-/// An entry matches if any query matches. `a` finds single words that contain it,
-/// and only counts connections. `a+b` finds any entry that contains both. Entries whose name is a query come before the rest.
+/// An entry matches if any query matches. `a` finds single words that contain it and
+/// names the connections that do, or finds those connections if there is nothing else.
+/// `a+b` finds any entry that contains both, or else each word on its own.
+/// Entries whose name is a query come before the rest.
 pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
     let names: Vec<String> = queries.iter().map(|q| key::identity(q)).collect();
     let words: BTreeSet<&str> = queries.iter().flat_map(|q| q.split('+')).collect();
     let words: Vec<&str> = words.into_iter().collect();
     // Each query as positions in `words`.
-    let queries: Vec<Vec<usize>> = queries
+    let positions: Vec<Vec<usize>> = queries
         .iter()
         .map(|q| {
             q.split('+')
@@ -75,6 +79,22 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
         }
     }
 
+    let has_all = |hit: &Hit, query: &[usize]| query.iter().all(|&i| hit.counts[i] > 0.0);
+    let mut split = Vec::new();
+    let mut parts: Vec<Vec<usize>> = Vec::new();
+    for (query, words) in queries.iter().zip(positions) {
+        if words.len() > 1 && !hits.iter().any(|h| has_all(h, &words)) {
+            split.push(query.clone());
+            parts.extend(words.into_iter().map(|i| vec![i]));
+        } else {
+            parts.push(words);
+        }
+    }
+    let queries = parts;
+    let only_in_connections: Vec<bool> = (0..words.len())
+        .map(|i| !hits.iter().any(|h| h.counts[i] > 0.0 && !h.is_connection()))
+        .collect();
+
     let total = entries.len() as f64;
     let average_length = total_length / total;
     let rarity: Vec<f64> = (0..words.len())
@@ -89,8 +109,8 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
         .filter_map(|hit| {
             let matched: BTreeSet<usize> = queries
                 .iter()
-                .filter(|q| q.len() > 1 || !hit.is_connection())
-                .filter(|q| q.iter().all(|&i| hit.counts[i] > 0.0))
+                .filter(|q| q.len() > 1 || !hit.is_connection() || only_in_connections[q[0]])
+                .filter(|q| has_all(hit, q))
                 .flatten()
                 .copied()
                 .collect();
@@ -109,40 +129,85 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
         .map(|i| words[i].to_string())
         .collect();
     let connections = (0..words.len())
-        .filter(|&i| queries.iter().any(|q| q[..] == [i]))
+        .filter(|&i| !only_in_connections[i] && queries.iter().any(|q| q[..] == [i]))
         .map(|i| {
-            let count = hits
+            let names: Vec<&str> = hits
                 .iter()
                 .filter(|h| h.is_connection() && h.counts[i] > 0.0)
-                .count();
-            (words[i].to_string(), count)
+                .map(|h| h.entry.key.as_str())
+                .collect();
+            (words[i].to_string(), names)
         })
-        .filter(|(_, count)| *count > 0)
+        .filter(|(_, names)| !names.is_empty())
         .collect();
     Results {
         connections,
         entries: ranked.into_iter().map(|(_, _, entry)| entry).collect(),
         unknown,
+        split,
     }
 }
 
-/// Up to five stored words that start the same way: `dragon` finds `dragons`.
+/// What a word missing from the store is surely meant to be: the same word but for hyphens
+/// or a plural s (`wizards` is `wizard`), or else the names it is made of.
+pub fn other_forms(entries: &Entries, word: &str) -> Vec<String> {
+    let plain = |w: &str| {
+        let w = w.replace(['-', '_'], "");
+        match w.strip_suffix('s') {
+            Some(singular) if singular.len() >= 3 => singular.to_string(),
+            _ => w,
+        }
+    };
+    let wanted = plain(word);
+    // Comparing the first letter is quick and rules out nearly every word.
+    let first = word.chars().next();
+    let same = stored_words(entries, |stored| {
+        stored.chars().next() == first && plain(stored) == wanted
+    });
+    if !same.is_empty() {
+        return same;
+    }
+    word.split(['-', '_'])
+        .filter(|part| entries.contains_key(*part))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Up to five stored words that start the same way or are one typo away.
 pub fn similar_words(entries: &Entries, word: &str) -> Vec<String> {
-    let long_enough = |w: &str| w.chars().count() >= 3;
-    let mut similar = BTreeSet::new();
-    if long_enough(word) {
-        for entry in entries.values() {
-            for text in [&entry.key, &entry.description] {
-                each_word(text, |stored| {
-                    if long_enough(stored) && (stored.starts_with(word) || word.starts_with(stored))
-                    {
-                        similar.insert(stored.to_string());
-                    }
-                });
-            }
+    let mut similar = stored_words(entries, |stored| {
+        let shorter = || word.chars().count().min(stored.chars().count());
+        (stored.starts_with(word) || word.starts_with(stored)) && shorter() >= 3
+            || one_typo(word, stored) && shorter() >= 4
+    });
+    similar.truncate(5);
+    similar
+}
+
+/// True if one letter added, removed or changed turns `a` into `b`.
+fn one_typo(a: &str, b: &str) -> bool {
+    let same = |(x, y): &(char, char)| x == y;
+    let start = a.chars().zip(b.chars()).take_while(same);
+    let start: usize = start.map(|(x, _)| x.len_utf8()).sum();
+    let (a, b) = (&a[start..], &b[start..]);
+    let end = a.chars().rev().zip(b.chars().rev());
+    let end = end.take_while(same).count();
+    a.chars().count().max(b.chars().count()) - end <= 1
+}
+
+/// Every different word in the store that passes `keep`, in order.
+fn stored_words(entries: &Entries, keep: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut kept = BTreeSet::new();
+    for entry in entries.values() {
+        for text in [&entry.key, &entry.description] {
+            each_word(text, |stored| {
+                if keep(stored) {
+                    kept.insert(stored.to_string());
+                }
+            });
         }
     }
-    similar.into_iter().take(5).collect()
+    kept.into_iter().collect()
 }
 
 /// Splits text into lowercase words. `round-table` gives `round-table`, `round` and `table`.
