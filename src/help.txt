@@ -1,37 +1,15 @@
-stl - a tiny keyword store for people and agents
+stl - what words mean, and how they relate
 
-A name is a word (merlin) or two connected words (merlin+arthur).
-Any name can have a description. Order does not matter: arthur+merlin is the
-same connection as merlin+arthur. Names are always stored in lowercase, with
-hyphens for spaces: "Round Table" is round-table.
+  stl start                    make a store in this folder
+  stl add <name[=text]>...     add names, with or without a description
+  stl search [-n N] <name>...  best matches first (20 unless -n)
+  stl modify <name=text>...    replace descriptions
+  stl delete <name>...         delete names
 
-commands
-  stl start                      make a store in this folder, ready to use
-  stl add <name[=text]>...       add names, with or without a description
-  stl search [-n N] <name>...    find entries, best match first (20 unless -n)
-  stl modify <name=text>...      replace descriptions (name= clears one)
-  stl delete <name>...           delete exactly these names
-  stl help                       show this
+A name is a word (merlin) or two connected words (merlin+arthur, in any order).
 
-search
-  stl search merlin              single words with merlin, and the names of its
-                                 connections
-  stl search merlin arthur       the same for merlin OR arthur
-  stl search merlin+arthur       the connection, and entries with both words;
-                                 if there are none, each word on its own
-  Names and descriptions are both searched. Whole words only, but a
-  plural or a missing hyphen still finds the word.
-
-examples
   stl add merlin="a forest wizard" merlin+arthur="merlin teaches arthur"
   stl search merlin
-  stl modify merlin+arthur="merlin now advises king arthur"
-  stl delete merlin+arthur
 
-good to know
-  Results print as name=description, one per line.
-  Each add, modify or delete does all of its names or none of them.
-  Commands use the nearest .stl folder, here or in a folder above.
-  Everything is in .stl/words, a text file you can read, commit or copy.
-  Exit codes: 0 done, 1 nothing to show / name missing / name already there,
-  2 wrong usage or another error.
+Uses the nearest .stl folder, here or above.
+Exit codes: 0 done, 1 not found or already there, 2 error.

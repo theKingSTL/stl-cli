@@ -304,3 +304,14 @@ fn many_at_the_same_time_lose_nothing() {
     });
     assert_eq!(f.words().lines().count(), 41);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_planted_link_cannot_overwrite_other_files() {
+    let f = Folder::started();
+    fs::write(f.0.join("other"), "keep me").unwrap();
+    std::os::unix::fs::symlink("../other", f.0.join(".stl/words.tmp")).unwrap();
+    f.ok(&["add", "merlin"]);
+    assert_eq!(fs::read_to_string(f.0.join("other")).unwrap(), "keep me");
+    assert_eq!(f.words(), "merlin\n");
+}
