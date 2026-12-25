@@ -8,6 +8,8 @@ build-backend = "maturin"
 name = "stl-cli"
 description = "A tiny keyword store for people and agents: words, word+word connections, BM25 search"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.8"
 dynamic = ["version"]
 

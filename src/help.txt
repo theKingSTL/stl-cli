@@ -1,10 +1,15 @@
 stl - what words mean, and how they relate
 
   stl start                    make a store in this folder
+  stl use <namespace>          switch to a namespace, making it if needed
+  stl list                     show the namespaces
   stl add <name[=text]>...     add names, with or without a description
   stl search [-n N] <name>...  best matches first (20 unless -n)
   stl modify <name=text>...    replace descriptions
   stl delete <name>...         delete names
+
+Each namespace has its own words. You start in personal; stl use lasts until you
+switch again. Each Claude Code session chooses its own, as does each STL_SESSION id.
 
 A name is a word (merlin) or two connected words (merlin+arthur, in any order).
 

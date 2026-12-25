@@ -7,7 +7,7 @@ use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use store::{Entry, Store};
+use store::{Entry, Home, Store};
 
 const HELP: &str = include_str!("help.txt");
 const DEFAULT_LIMIT: usize = 20;
@@ -52,10 +52,12 @@ fn run() -> Outcome {
     };
     match command.as_str() {
         "start" => start(args),
-        "add" => add(args),
-        "search" => search(args),
-        "modify" => modify(args),
-        "delete" => delete(args),
+        "use" => use_space(args),
+        "list" => list(args),
+        "add" => add(&find_store()?, args),
+        "search" => search(&find_store()?, args),
+        "modify" => modify(&find_store()?, args),
+        "delete" => delete(&find_store()?, args),
         "help" | "--help" | "-h" => print(HELP.trim_end()),
         "--version" | "-V" => print(concat!("stl ", env!("CARGO_PKG_VERSION"))),
         other => Err(format!("unknown command '{other}'; see stl help").into()),
@@ -67,12 +69,12 @@ fn start(args: &[String]) -> Outcome {
         return Err("start takes no arguments".to_string().into());
     }
     let folder = current_folder()?;
-    let outer = folder.parent().and_then(Store::find);
-    let (store, created) = Store::start(&folder)?;
-    let count = store.read()?.len();
+    let outer = folder.parent().and_then(Home::find);
+    let (home, created) = Home::start(&folder)?;
     print(format!(
-        "ready: {} ({count} entries)",
-        store.path().display()
+        "ready: {} ({})",
+        home.path().display(),
+        home.spaces().join(" ")
     ))?;
     if let (true, Some(outer)) = (created, outer) {
         print(format!(
@@ -83,19 +85,51 @@ fn start(args: &[String]) -> Outcome {
     print("next: stl add name=\"description\" name+name=\"how they connect\", or stl help")
 }
 
-fn add(args: &[String]) -> Outcome {
+/// Switches to a namespace, making it if needed. Later commands stay in it.
+fn use_space(args: &[String]) -> Outcome {
+    let [name] = args else {
+        return Err("use takes one namespace, like stl use zelda"
+            .to_string()
+            .into());
+    };
+    let name = key::parse(name)?;
+    if name.contains('+') {
+        return Err("a namespace is one word, like zelda".to_string().into());
+    }
+    let made = find_home()?.switch(&name)?;
+    print(format!(
+        "using {name}{}",
+        if made { " (new, empty)" } else { "" }
+    ))
+}
+
+fn list(args: &[String]) -> Outcome {
+    if !args.is_empty() {
+        return Err("list takes no arguments".to_string().into());
+    }
+    let home = find_home()?;
+    // Still list them if the one in use is gone: this is how to pick another.
+    let current = home.current().unwrap_or_default();
+    for name in home.spaces() {
+        let mark = if name == current { " (in use)" } else { "" };
+        print(format!("{name}{mark}"))?;
+    }
+    Ok(())
+}
+
+fn add(store: &Store, args: &[String]) -> Outcome {
     let new = names(args)?
         .into_iter()
         .map(|(key, description)| Entry {
-            key,
-            description: description.unwrap_or_default(),
+            key: key.into(),
+            description: description.unwrap_or_default().into(),
         })
         .collect::<Vec<_>>();
-    let added = find_store()?.update(|entries| {
+    let added = store.update(|entries| {
         let mut added = Vec::new();
         let mut taken = Vec::new();
         for entry in new {
-            let identity = key::identity(&entry.key);
+            let identity = key::identity(entry.key.clone());
             match entries.get(&identity) {
                 Some(old) => taken.push(old.key.clone()),
                 None => {
@@ -113,10 +147,10 @@ fn add(args: &[String]) -> Outcome {
             )))
         }
     })?;
-    print(format!("added {}", added.join(" ")))
+    print(format!("added {} to {}", added.join(" "), store.name()))
 }
 
-fn modify(args: &[String]) -> Outcome {
+fn modify(store: &Store, args: &[String]) -> Outcome {
     let changes = names(args)?
         .into_iter()
         .map(|(key, description)| match description {
@@ -126,40 +160,40 @@ fn modify(args: &[String]) -> Outcome {
             )),
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let modified = find_store()?.update(|entries| {
+    let modified = store.update(|entries| {
         let mut modified = Vec::new();
         let mut missing = Vec::new();
         for (key, description) in changes {
-            match entries.get_mut(&key::identity(&key)) {
+            match entries.get_mut(&key::identity(key.clone())) {
                 Some(entry) => {
-                    entry.description = description;
-                    modified.push(entry.key.clone());
+                    entry.description = description.into();
+                    modified.push(entry.key.to_string());
                 }
                 None => missing.push(key),
             }
         }
-        none_missing(modified, missing, "modified")
+        none_missing(modified, missing, "modified", &store.name())
     })?;
     print(format!("modified {}", modified.join(" ")))
 }
 
-fn delete(args: &[String]) -> Outcome {
+fn delete(store: &Store, args: &[String]) -> Outcome {
     let keys = names_only(args, "delete")?;
-    let deleted = find_store()?.update(|entries| {
+    let deleted = store.update(|entries| {
         let mut deleted = Vec::new();
         let mut missing = Vec::new();
         for key in keys {
-            match entries.remove(&key::identity(&key)) {
-                Some(entry) => deleted.push(entry.key),
+            match entries.remove(&key::identity(key.clone())) {
+                Some(entry) => deleted.push(entry.key.into_owned()),
                 None => missing.push(key),
             }
         }
-        none_missing(deleted, missing, "deleted")
+        none_missing(deleted, missing, "deleted", &store.name())
     })?;
     print(format!("deleted {}", deleted.join(" ")))
 }
 
-fn search(args: &[String]) -> Outcome {
+fn search(store: &Store, args: &[String]) -> Outcome {
     let (limit, args) = match args {
         [flag, rest @ ..] if flag == "-n" => match rest.split_first() {
             Some((n, rest)) => match n.parse() {
@@ -171,14 +205,15 @@ fn search(args: &[String]) -> Outcome {
         _ => (DEFAULT_LIMIT, args),
     };
     let mut queries = names_only(args, "search")?;
-    let entries = find_store()?.read()?;
+    let space = store.name();
+    let entries = store.read()?;
     let mut results = search::search(&entries, &queries);
     let mut swapped = false;
     for word in &results.unknown {
         let forms = search::other_forms(&entries, word);
         if !forms.is_empty() {
             eprintln!(
-                "stl: '{word}' is not in the store; showing {}",
+                "stl: '{word}' is not in {space}; showing {}",
                 forms.join(" ")
             );
             queries = swap(&queries, word, &forms);
@@ -213,10 +248,10 @@ fn search(args: &[String]) -> Outcome {
     for word in &results.unknown {
         let similar = search::similar_words(&entries, word);
         if similar.is_empty() {
-            eprintln!("stl: '{word}' is not in the store");
+            eprintln!("stl: '{word}' is not in {space}");
         } else {
             eprintln!(
-                "stl: '{word}' is not in the store; similar: {}",
+                "stl: '{word}' is not in {space}; similar: {}",
                 similar.join(" ")
             );
         }
@@ -248,8 +283,11 @@ fn names(args: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
     }
     args.iter()
         .map(|arg| match arg.split_once('=') {
-            Some((key, text)) => Ok((key::parse(key)?, Some(store::clean(text)))),
-            None => Ok((key::parse(arg)?, None)),
+            Some((key, text)) => Ok((
+                key::parse(key)?.into_owned(),
+                Some(store::clean(text).into_owned()),
+            )),
+            None => Ok((key::parse(arg)?.into_owned(), None)),
         })
         .collect()
 }
@@ -268,20 +306,27 @@ fn none_missing(
     done: Vec<String>,
     missing: Vec<String>,
     verb: &str,
+    space: &str,
 ) -> Result<Vec<String>, Failure> {
     if missing.is_empty() {
         Ok(done)
     } else {
         Err(Failure::No(format!(
-            "nothing {verb}, not in the store: {}",
+            "nothing {verb}, not in {space}: {}",
             missing.join(" ")
         )))
     }
 }
 
-fn find_store() -> Result<Store, String> {
-    Store::find(&current_folder()?)
+fn find_home() -> Result<Home, String> {
+    Home::find(&current_folder()?)
         .ok_or_else(|| "no store here or in any folder above; run stl start".to_string())
+}
+
+/// The words of the namespace in use.
+fn find_store() -> Result<Store, String> {
+    let home = find_home()?;
+    Ok(home.space(&home.current()?))
 }
 
 fn current_folder() -> Result<PathBuf, String> {
