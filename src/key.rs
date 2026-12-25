@@ -1,8 +1,13 @@
 //! Names: a word (`merlin`) or a connection between two words (`merlin+arthur`).
 
+use std::borrow::Cow;
+
 /// Checks a name and lowercases it. Spaces inside a word become hyphens, so `round table`
 /// is `round-table`. The order of a connection is kept as typed.
-pub fn parse(raw: &str) -> Result<String, String> {
+pub fn parse(raw: &str) -> Result<Cow<'_, str>, String> {
+    if is_clean(raw) {
+        return Ok(Cow::Borrowed(raw));
+    }
     let key = raw
         .to_lowercase()
         .split('+')
@@ -16,9 +21,24 @@ pub fn parse(raw: &str) -> Result<String, String> {
         _ => false,
     };
     if valid {
-        Ok(key)
+        Ok(Cow::Owned(key))
     } else {
         Err(problem(raw, &key))
+    }
+}
+
+/// A quick yes for plain names, which is nearly all of them, so they need no copying.
+fn is_clean(raw: &str) -> bool {
+    let word = |w: &str| {
+        let w = w.as_bytes();
+        let plain = |b: &u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+        w.first().is_some_and(plain)
+            && w.last().is_some_and(plain)
+            && w.iter().all(|b| plain(b) || matches!(b, b'-' | b'_'))
+    };
+    match raw.split_once('+') {
+        None => word(raw),
+        Some((a, b)) => word(a) && word(b) && a != b,
     }
 }
 
@@ -44,14 +64,15 @@ fn problem(raw: &str, key: &str) -> String {
 }
 
 /// One identity per connection: `merlin+arthur` and `arthur+merlin` are the same.
-pub fn identity(key: &str) -> String {
+pub fn identity<'a>(key: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
+    let key = key.into();
     match key.split_once('+') {
-        Some((a, b)) if a > b => format!("{b}+{a}"),
-        _ => key.to_string(),
+        Some((a, b)) if a > b => Cow::Owned(format!("{b}+{a}")),
+        _ => key,
     }
 }
 
-fn is_word(word: &str) -> bool {
+pub fn is_word(word: &str) -> bool {
     word.starts_with(char::is_alphanumeric)
         && word.ends_with(char::is_alphanumeric)
         && word

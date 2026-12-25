@@ -41,7 +41,7 @@ impl Hit<'_> {
 /// `a+b` finds any entry that contains both, or else each word on its own.
 /// Entries whose name is a query come before the rest.
 pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
-    let names: Vec<String> = queries.iter().map(|q| key::identity(q)).collect();
+    let names: Vec<Cow<str>> = queries.iter().map(|q| key::identity(q.as_str())).collect();
     let words: BTreeSet<&str> = queries.iter().flat_map(|q| q.split('+')).collect();
     let words: Vec<&str> = words.into_iter().collect();
     // Each query as positions in `words`.
@@ -60,7 +60,7 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
     for (identity, entry) in entries {
         counts.fill(0.0);
         let mut length = 0.0;
-        for (text, weight) in [(&entry.key, NAME_WEIGHT), (&entry.description, 1.0)] {
+        for (text, weight) in [(&*entry.key, NAME_WEIGHT), (&*entry.description, 1.0)] {
             each_word(text, |word| {
                 length += 1.0;
                 if let Some(i) = words.iter().position(|w| *w == word) {
@@ -134,7 +134,7 @@ pub fn search<'a>(entries: &'a Entries, queries: &[String]) -> Results<'a> {
             let names: Vec<&str> = hits
                 .iter()
                 .filter(|h| h.is_connection() && h.counts[i] > 0.0)
-                .map(|h| h.entry.key.as_str())
+                .map(|h| &*h.entry.key)
                 .collect();
             (words[i].to_string(), names)
         })
@@ -199,7 +199,7 @@ fn one_typo(a: &str, b: &str) -> bool {
 fn stored_words(entries: &Entries, keep: impl Fn(&str) -> bool) -> Vec<String> {
     let mut kept = BTreeSet::new();
     for entry in entries.values() {
-        for text in [&entry.key, &entry.description] {
+        for text in [&*entry.key, &*entry.description] {
             each_word(text, |stored| {
                 if keep(stored) {
                     kept.insert(stored.to_string());

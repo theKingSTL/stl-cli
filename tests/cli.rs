@@ -34,7 +34,7 @@ impl Folder {
     }
 
     fn words(&self) -> String {
-        fs::read_to_string(self.0.join(".stl/words")).unwrap()
+        fs::read_to_string(self.0.join(".stl/personal/words")).unwrap()
     }
 }
 
@@ -45,7 +45,14 @@ impl Drop for Folder {
 }
 
 fn run_in(folder: &Path, args: &[&str]) -> (i32, String, String) {
+    run_as("", folder, args)
+}
+
+/// Runs as one agent session, or as none if `session` is empty.
+fn run_as(session: &str, folder: &Path, args: &[&str]) -> (i32, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_stl"))
+        .env_remove("STL_SESSION")
+        .env("CLAUDE_CODE_SESSION_ID", session)
         .args(args)
         .current_dir(folder)
         .output()
@@ -231,7 +238,7 @@ fn descriptions_stay_on_one_line_and_keep_everything_else() {
 fn files_saved_by_windows_editors_are_read() {
     let f = Folder::started();
     fs::write(
-        f.0.join(".stl/words"),
+        f.0.join(".stl/personal/words"),
         "\u{feff}merlin=one\r\narthur=two\r\n",
     )
     .unwrap();
@@ -257,6 +264,11 @@ fn bad_usage_exits_2() {
         &["search", "-n", "0", "a"],
         &["search", "-n"],
         &["start", "x"],
+        &["list", "x"],
+        &["use"],
+        &["use", "a", "b"],
+        &["use", "a+b"],
+        &["use", "../x"],
     ] {
         assert_eq!(f.run(args).0, 2, "{args:?}");
     }
@@ -272,7 +284,8 @@ fn stores_are_found_from_below_and_isolated() {
     assert!(run_in(&inner, &["start"]).1.contains("note:"));
     assert_eq!(run_in(&inner, &["search", "outer"]).0, 1);
     // Starting again keeps what is there.
-    assert!(f.ok(&["start"]).contains("(1 entries)"));
+    assert!(f.ok(&["start"]).contains("(personal)"));
+    assert_eq!(f.words(), "outer\n");
 }
 
 #[test]
@@ -283,7 +296,7 @@ fn no_store_or_a_damaged_store_exits_2() {
     assert!(err.contains("stl start"), "{err}");
 
     f.ok(&["start"]);
-    fs::write(f.0.join(".stl/words"), "a+b=1\nb+a=2\n").unwrap();
+    fs::write(f.0.join(".stl/personal/words"), "a+b=1\nb+a=2\n").unwrap();
     let (code, _, err) = f.run(&["add", "c"]);
     assert_eq!(code, 2);
     assert!(err.contains("words:2:"), "{err}");
@@ -310,8 +323,84 @@ fn many_at_the_same_time_lose_nothing() {
 fn a_planted_link_cannot_overwrite_other_files() {
     let f = Folder::started();
     fs::write(f.0.join("other"), "keep me").unwrap();
-    std::os::unix::fs::symlink("../other", f.0.join(".stl/words.tmp")).unwrap();
+    std::os::unix::fs::symlink("../../other", f.0.join(".stl/personal/words.tmp")).unwrap();
     f.ok(&["add", "merlin"]);
     assert_eq!(fs::read_to_string(f.0.join("other")).unwrap(), "keep me");
     assert_eq!(f.words(), "merlin\n");
+}
+
+#[test]
+fn a_namespace_stays_in_use_until_you_switch() {
+    let f = Folder::started();
+    assert_eq!(f.ok(&["list"]), "personal (in use)\n");
+    assert_eq!(f.ok(&["use", "zelda"]), "using zelda (new, empty)\n");
+    assert_eq!(f.ok(&["add", "link=the hero"]), "added link to zelda\n");
+    f.ok(&["use", "Armored Core"]);
+    f.ok(&["add", "link=a data cable"]);
+    assert_eq!(f.ok(&["list"]), "armored-core (in use)\npersonal\nzelda\n");
+    assert_eq!(f.ok(&["search", "link"]), "link=a data cable\n");
+    // Going back keeps its words.
+    assert_eq!(f.ok(&["use", "Zelda"]), "using zelda\n");
+    assert_eq!(f.ok(&["search", "link"]), "link=the hero\n");
+    f.ok(&["use", "personal"]);
+    assert_eq!(f.run(&["search", "link"]).0, 1);
+}
+
+#[test]
+fn a_missing_or_unsafe_choice_writes_nowhere() {
+    let f = Folder::started();
+    f.ok(&["use", "zelda"]);
+    fs::remove_dir_all(f.0.join(".stl/zelda")).unwrap();
+    let (code, _, err) = f.run(&["add", "link"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("stl use: personal"), "{err}");
+    assert_eq!(f.ok(&["list"]), "personal\n");
+
+    fs::write(f.0.join("words"), "").unwrap();
+    fs::write(f.0.join(".stl/.current"), "..\n").unwrap();
+    assert_eq!(f.run(&["add", "link"]).0, 2);
+    assert_eq!(fs::read_to_string(f.0.join("words")).unwrap(), "");
+    f.ok(&["use", "personal"]);
+    f.ok(&["add", "link"]);
+}
+
+#[test]
+fn each_agent_has_its_own_choice() {
+    let f = Folder::started();
+    let ok = |session, args: &[&str]| {
+        let (code, out, err) = run_as(session, &f.0, args);
+        assert_eq!(code, 0, "{session} {args:?}: {err}");
+        out
+    };
+    ok("one", &["use", "zelda"]);
+    ok("two", &["use", "armored-core"]);
+    assert_eq!(ok("one", &["add", "link=hero"]), "added link to zelda\n");
+    assert_eq!(
+        ok("two", &["add", "link=cable"]),
+        "added link to armored-core\n"
+    );
+    assert_eq!(ok("one", &["search", "link"]), "link=hero\n");
+    assert_eq!(ok("two", &["search", "link"]), "link=cable\n");
+    // Outside any agent nothing moved, and a new agent starts from there.
+    assert_eq!(ok("", &["add", "a"]), "added a to personal\n");
+    ok("", &["use", "zelda"]);
+    assert_eq!(ok("three", &["search", "link"]), "link=hero\n");
+    assert_eq!(ok("two", &["search", "link"]), "link=cable\n");
+    // An id cannot reach outside the store.
+    assert_eq!(run_as("../x", &f.0, &["use", "zelda"]).0, 2);
+}
+
+#[test]
+fn old_sessions_are_forgotten() {
+    let f = Folder::started();
+    run_as("old", &f.0, &["use", "zelda"]);
+    run_as("recent", &f.0, &["use", "zelda"]);
+    let choice = |id: &str| f.0.join(format!(".stl/.current-{id}"));
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(31 * 86400);
+    let file = fs::File::options().write(true).open(choice("old")).unwrap();
+    file.set_modified(long_ago).unwrap();
+    drop(file);
+    f.ok(&["use", "personal"]);
+    assert!(!choice("old").exists());
+    assert!(choice("recent").exists());
 }

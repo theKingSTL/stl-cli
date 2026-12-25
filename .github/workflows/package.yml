@@ -69,6 +69,9 @@ jobs:
           test "$(stl search merlin)" = "merlin=asleep in a crystal cave"
           test "$(stl search arthur+merlin)" = "merlin+arthur=teaches him magic"
           stl delete merlin+arthur
+          stl use zelda
+          stl add merlin="not in this game"
+          test "$(stl search merlin)" = "merlin=not in this game"
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')

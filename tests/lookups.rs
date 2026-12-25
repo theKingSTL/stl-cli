@@ -7,9 +7,9 @@ use std::process::Command;
 
 fn check(name: &str, text: &str) {
     let folder = std::env::temp_dir().join(format!("stl-lookups-{}-{name}", std::process::id()));
-    fs::create_dir_all(folder.join(".stl")).unwrap();
+    fs::create_dir_all(folder.join(".stl/personal")).unwrap();
     let (store, questions) = text.split_once("\n?").unwrap();
-    fs::write(folder.join(".stl/words"), store).unwrap();
+    fs::write(folder.join(".stl/personal/words"), store).unwrap();
 
     let (mut total, mut size, mut wrong) = (0, 0, Vec::new());
     for question in questions.lines().filter(|l| !l.is_empty()) {
