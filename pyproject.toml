@@ -6,12 +6,30 @@ build-backend = "maturin"
 
 [project]
 name = "stl-cli"
-description = "A tiny keyword store for people and agents: words, word+word connections, BM25 search"
+description = "A shared vocabulary for you and your AI agents: what words mean, and how they relate"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.8"
 dynamic = ["version"]
+authors = [{ name = "theKingSTL" }]
+keywords = ["ai-agents", "claude-code", "cli", "glossary", "knowledge-base", "vocabulary"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Rust",
+  "Topic :: Text Processing :: Indexing",
+  "Topic :: Utilities",
+]
+
+[project.urls]
+Source = "https://github.com/theKingSTL/stl-cli"
+Issues = "https://github.com/theKingSTL/stl-cli/issues"
+Changelog = "https://github.com/theKingSTL/stl-cli/blob/main/CHANGELOG.md"
 
 [tool.maturin]
 bindings = "bin"

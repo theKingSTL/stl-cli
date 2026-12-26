@@ -8,8 +8,10 @@ stl - what words mean, and how they relate
   stl modify <name=text>...    replace descriptions
   stl delete <name>...         delete names
 
-Each namespace has its own words. You start in personal; stl use lasts until you
-switch again. Each Claude Code session chooses its own, as does each STL_SESSION id.
+Each namespace has its own words. You start in personal, for what is true everywhere;
+searches always include it, and add, modify and delete change it with -p first.
+stl use lasts until you switch again. Each Claude Code session chooses its own, as
+does each STL_SESSION id.
 
 A name is a word (merlin) or two connected words (merlin+arthur, in any order).
 

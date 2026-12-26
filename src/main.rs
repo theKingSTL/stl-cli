@@ -2,6 +2,7 @@ mod key;
 mod search;
 mod store;
 
+use std::collections::{BTreeSet, btree_map};
 use std::fmt::Display;
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
@@ -54,13 +55,22 @@ fn run() -> Outcome {
         "start" => start(args),
         "use" => use_space(args),
         "list" => list(args),
-        "add" => add(&find_store()?, args),
-        "search" => search(&find_store()?, args),
-        "modify" => modify(&find_store()?, args),
-        "delete" => delete(&find_store()?, args),
+        "add" => in_store(add, args),
+        "search" => in_store(search, args),
+        "modify" => in_store(modify, args),
+        "delete" => in_store(delete, args),
         "help" | "--help" | "-h" => print(HELP.trim_end()),
         "--version" | "-V" => print(concat!("stl ", env!("CARGO_PKG_VERSION"))),
         other => Err(format!("unknown command '{other}'; see stl help").into()),
+    }
+}
+
+/// Runs a command on the namespace in use, or on the general one after `-p`.
+fn in_store(command: fn(&Store, &[String]) -> Outcome, args: &[String]) -> Outcome {
+    let home = find_home()?;
+    match args {
+        [flag, rest @ ..] if flag == "-p" => command(&home.general(), rest),
+        _ => command(&home.space(&home.current()?), args),
     }
 }
 
@@ -205,8 +215,19 @@ fn search(store: &Store, args: &[String]) -> Outcome {
         _ => (DEFAULT_LIMIT, args),
     };
     let mut queries = names_only(args, "search")?;
-    let space = store.name();
-    let entries = store.read()?;
+    let mut space = store.name().into_owned();
+    let mut entries = store.read()?;
+    // Add what is true everywhere, but a word's meaning here wins.
+    let mut borrowed = BTreeSet::new();
+    if let Some(general) = store.general() {
+        for (identity, entry) in general.read()? {
+            if let btree_map::Entry::Vacant(free) = entries.entry(identity) {
+                borrowed.insert(entry.key.clone());
+                free.insert(entry);
+            }
+        }
+        space = format!("{space} or {}", general.name());
+    }
     let mut results = search::search(&entries, &queries);
     let mut swapped = false;
     for word in &results.unknown {
@@ -225,6 +246,11 @@ fn search(store: &Store, args: &[String]) -> Outcome {
     }
     for entry in results.entries.iter().take(limit) {
         print(entry)?;
+    }
+    let shown = results.entries.iter().take(limit).map(|e| &*e.key);
+    let shown: Vec<&str> = shown.filter(|key| borrowed.contains(*key)).collect();
+    if !shown.is_empty() {
+        eprintln!("stl: from personal (use -p to change): {}", shown.join(" "));
     }
     if results.entries.len() > limit {
         eprintln!(
@@ -321,12 +347,6 @@ fn none_missing(
 fn find_home() -> Result<Home, String> {
     Home::find(&current_folder()?)
         .ok_or_else(|| "no store here or in any folder above; run stl start".to_string())
-}
-
-/// The words of the namespace in use.
-fn find_store() -> Result<Store, String> {
-    let home = find_home()?;
-    Ok(home.space(&home.current()?))
 }
 
 fn current_folder() -> Result<PathBuf, String> {

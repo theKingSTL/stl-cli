@@ -28,7 +28,7 @@ impl std::fmt::Display for Entry {
 /// Entries by identity, so a connection is found whichever way round it is typed.
 pub type Entries = BTreeMap<Cow<'static, str>, Entry>;
 
-/// The namespace every store starts with.
+/// The namespace every store starts with. Searches in any other one include it.
 const FIRST: &str = "personal";
 /// The file that remembers the namespace in use.
 const CHOICE: &str = ".current";
@@ -86,6 +86,11 @@ impl Home {
         Store {
             dir: self.dir.join(name),
         }
+    }
+
+    /// The namespace for what is true everywhere.
+    pub fn general(&self) -> Store {
+        self.space(FIRST)
     }
 
     /// Makes an empty namespace. False if it was already there.
@@ -180,6 +185,13 @@ impl Store {
     /// The namespace these words are in.
     pub fn name(&self) -> Cow<'_, str> {
         self.dir.file_name().unwrap_or_default().to_string_lossy()
+    }
+
+    /// The general namespace next to this one, unless this is it or it was deleted.
+    pub fn general(&self) -> Option<Store> {
+        let dir = self.dir.with_file_name(FIRST);
+        let general = Store { dir };
+        (general.dir != self.dir && general.path().is_file()).then_some(general)
     }
 
     pub fn path(&self) -> PathBuf {

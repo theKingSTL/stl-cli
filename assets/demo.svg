@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310" width="640" height="310" role="img" aria-label="A terminal session with stl" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16">
+  <rect x="0.5" y="0.5" width="639" height="309" rx="10" fill="#0d1117" stroke="#30363d"/>
+  <circle cx="26" cy="25" r="6" fill="#ff5f57"/><circle cx="46" cy="25" r="6" fill="#febc2e"/><circle cx="66" cy="25" r="6" fill="#28c840"/>
+  <text x="28" y="82" xml:space="preserve"><tspan fill="#7ee787">$ </tspan><tspan fill="#e6edf3">stl use zelda</tspan></text>
+  <text x="28" y="108" xml:space="preserve"><tspan fill="#8b949e">using zelda (new, empty)</tspan></text>
+  <text x="28" y="142" xml:space="preserve"><tspan fill="#7ee787">$ </tspan><tspan fill="#e6edf3">stl add link=&quot;the hero&quot;</tspan></text>
+  <text x="28" y="168" xml:space="preserve"><tspan fill="#8b949e">added link to zelda</tspan></text>
+  <text x="28" y="202" xml:space="preserve"><tspan fill="#7ee787">$ </tspan><tspan fill="#e6edf3">stl search link sam</tspan></text>
+  <text x="28" y="228" xml:space="preserve"><tspan fill="#79c0ff">link</tspan><tspan fill="#8b949e">=</tspan><tspan fill="#e6edf3">the hero</tspan></text>
+  <text x="28" y="254" xml:space="preserve"><tspan fill="#79c0ff">sam</tspan><tspan fill="#8b949e">=</tspan><tspan fill="#e6edf3">my brother, plays every zelda game</tspan></text>
+  <text x="28" y="280" xml:space="preserve"><tspan fill="#8b949e">stl: from personal (use -p to change): sam</tspan></text>
+</svg>
