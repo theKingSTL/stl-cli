@@ -1,11 +1,12 @@
 {
   "name": "stl",
+  "description": "A shared vocabulary for you and your agent: what words mean, and how they relate",
   "owner": { "name": "theKingSTL" },
   "plugins": [
     {
       "name": "stl",
       "source": "./",
-      "description": "Lets agents look up and maintain what words mean, using the stl command"
+      "description": "A shared vocabulary for you and your agent: what words mean, and how they relate"
     }
   ]
 }

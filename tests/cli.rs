@@ -347,6 +347,35 @@ fn a_namespace_stays_in_use_until_you_switch() {
 }
 
 #[test]
+fn searches_include_personal_but_the_project_wins() {
+    let f = Folder::started();
+    f.ok(&["add", "sam=my brother", "link=a web address", "sam+zelda"]);
+    f.ok(&["use", "zelda"]);
+    f.ok(&["add", "link=the hero"]);
+    let (code, out, err) = f.run(&["search", "sam", "link"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("sam=my brother\n") && out.contains("link=the hero\n"));
+    assert!(!out.contains("web address"), "{out}");
+    assert!(
+        err.contains("from personal (use -p to change): sam\n"),
+        "{err}"
+    );
+    let (_, _, err) = f.run(&["search", "ganon"]);
+    assert!(err.contains("not in zelda or personal"), "{err}");
+
+    // Changes stay in the project unless -p is given.
+    assert_eq!(f.run(&["modify", "sam=x"]).0, 1);
+    assert_eq!(f.ok(&["modify", "-p", "sam=my cousin"]), "modified sam\n");
+    assert_eq!(f.ok(&["add", "-p", "bob=x"]), "added bob to personal\n");
+    f.ok(&["delete", "-p", "bob"]);
+    assert_eq!(f.words(), "link=a web address\nsam=my cousin\nsam+zelda\n");
+    // Personal never sees into a project, and may be deleted.
+    assert_eq!(f.ok(&["search", "-p", "link"]), "link=a web address\n");
+    fs::remove_dir_all(f.0.join(".stl/personal")).unwrap();
+    assert_eq!(f.ok(&["search", "link"]), "link=the hero\n");
+}
+
+#[test]
 fn a_missing_or_unsafe_choice_writes_nowhere() {
     let f = Folder::started();
     f.ok(&["use", "zelda"]);

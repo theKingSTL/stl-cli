@@ -1,6 +1,8 @@
 {
   "name": "stl",
-  "description": "Lets agents look up and maintain what words mean, using the stl command",
-  "version": "0.2.0",
+  "description": "A shared vocabulary for you and your agent: what words mean, and how they relate",
+  "version": "0.3.0",
+  "author": { "name": "theKingSTL" },
+  "repository": "https://github.com/theKingSTL/stl-cli",
   "license": "MIT"
 }
